@@ -1,0 +1,104 @@
+name: Build & Publish LexCite Releases
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Run AGLC4 Tests & Manual Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: npm run audit:aglc4
+
+  build-macos:
+    name: Build macOS App (Apple Silicon + Bundled Node)
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: meta
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Compile native LexCite.app & bundle Node 22 LTS
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          APP="dist/LexCite-macOS/LexCite.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/lexcite" "$APP/Contents/Resources/node"
+
+          clang -fobjc-arc -O2 -arch arm64 \
+            -framework Cocoa -framework WebKit -framework QuartzCore \
+            native/LexCiteApp.m -o "$APP/Contents/MacOS/LexCite"
+
+          cp native/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+          sed "s/<string>1.0.0<\/string>/<string>${VERSION}<\/string>/g" native/Info.plist > "$APP/Contents/Info.plist"
+
+          # Bundle LexCite app code inside LexCite.app (single drag-to-Applications bundle!)
+          cp -R engine server web word-addin scripts package.json "$APP/Contents/Resources/lexcite/"
+
+          # Bundle standalone Node.js 22 LTS (arm64) so Mac users need ZERO separate installs
+          NODE_VER="v22.14.0"
+          curl -fsSL "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-darwin-arm64.tar.gz" -o node-darwin.tar.gz
+          tar -xzf node-darwin.tar.gz --strip-components=1 -C "$APP/Contents/Resources/node" "node-${NODE_VER}-darwin-arm64/bin/node"
+          chmod +x "$APP/Contents/Resources/node/bin/node"
+          rm -f node-darwin.tar.gz
+
+          # Include one-click Word installers next to LexCite.app
+          cp "Install for Microsoft Word.command" "Uninstall Microsoft Word Add-in.command" "dist/LexCite-macOS/"
+          chmod +x "dist/LexCite-macOS/Install for Microsoft Word.command" "dist/LexCite-macOS/Uninstall Microsoft Word Add-in.command"
+
+          codesign --force --deep --sign - "$APP"
+          (cd dist/LexCite-macOS && ditto -c -k --sequesterRsrc --keepParent . "../LexCite-macOS-${VERSION}-arm64.zip")
+
+      - name: Upload macOS release asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/LexCite-macOS-*.zip
+          generate_release_notes: true
+
+  build-windows:
+    name: Build Windows Installer (.exe + Auto-Updater)
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync version into desktop-win/package.json
+        shell: pwsh
+        run: |
+          $rootPkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $winPkg = Get-Content desktop-win/package.json -Raw | ConvertFrom-Json
+          $winPkg.version = $rootPkg.version
+          $winPkg | ConvertTo-Json -Depth 10 | Set-Content desktop-win/package.json -Encoding UTF8
+
+      - name: Install Electron dependencies
+        working-directory: desktop-win
+        run: npm install
+
+      - name: Build Windows Setup .exe (and publish to Release on tag)
+        working-directory: desktop-win
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}".StartsWith("refs/tags/v")) {
+            npx electron-builder --win --publish always
+          } else {
+            npx electron-builder --win --publish never
+          }

@@ -1,0 +1,69 @@
+{
+  "name": "lexcite-windows",
+  "version": "1.0.0",
+  "description": "LexCite — Standalone Windows Desktop App (Electron + Auto-Updater)",
+  "author": "trotterau",
+  "license": "MIT",
+  "main": "main.mjs",
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.trotterau.lexcite",
+    "productName": "LexCite",
+    "copyright": "Copyright © 2026 trotterau",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.mjs",
+      "preload.cjs",
+      "icon.png",
+      "icon.ico",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "../engine", "to": "lexcite/engine" },
+      { "from": "../server", "to": "lexcite/server" },
+      { "from": "../web", "to": "lexcite/web" },
+      { "from": "../word-addin", "to": "lexcite/word-addin" },
+      { "from": "../scripts", "to": "lexcite/scripts" },
+      { "from": "../package.json", "to": "lexcite/package.json" },
+      { "from": "../Install for Microsoft Word.bat", "to": "lexcite/Install for Microsoft Word.bat" },
+      { "from": "../Uninstall Microsoft Word Add-in.bat", "to": "lexcite/Uninstall Microsoft Word Add-in.bat" }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LexCite",
+      "artifactName": "LexCite-Windows-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "trotterau",
+        "repo": "lexcite"
+      }
+    ]
+  }
+}

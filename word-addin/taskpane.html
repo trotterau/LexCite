@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LexCite AGLC4 — Word Add-in</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="/word-addin/taskpane.css?v=6" />
+</head>
+<body>
+  <!-- Compact Single-Row Top Bar (replaces redundant LexCite AGLC4 header; clears Word's floating 'i' badge) -->
+  <header class="tp-topbar">
+    <button id="btnRefreshFootnotes" class="tp-btn tp-btn-primary tp-btn-compact" title="Refresh all AGLC4 footnotes (Ibid &amp; n X)">Refresh Fns</button>
+    <button id="btnInsertBib" class="tp-btn tp-btn-secondary tp-btn-compact" title="Insert or update Section A–E bibliography">Bib (A–E)</button>
+    <button id="btnToggleQuickAdd" class="tp-icon-btn" title="Quick add source (case cite, Act, DOI, ISBN)" aria-expanded="false">+</button>
+    <button id="btnReload" class="tp-icon-btn" title="Reload library from LexCite">↻</button>
+  </header>
+
+  <!-- Collapsible Quick Add Drawer -->
+  <section id="quickAddDrawer" class="tp-quick-drawer hidden">
+    <form id="tpQuickForm" class="tp-quick">
+      <input id="tpQuickInput" type="text" placeholder="Quick add: case cite, Act, DOI, ISBN…" />
+      <button type="submit" class="tp-btn tp-btn-sm tp-btn-primary">Add</button>
+    </form>
+  </section>
+
+  <!-- Responsive Workspace: Vertical Resizable Stack (Docked) / 2-Column Split (Floating Wide) -->
+  <main id="tpWorkspace" class="tp-workspace">
+    <!-- Pane 1: Library -->
+    <section id="libraryPane" class="tp-pane tp-library-pane">
+      <div class="tp-search-row">
+        <input id="tpSearch" type="search" placeholder="Search library…" />
+        <select id="tpCollection" title="Filter by collection"></select>
+        <div class="tp-density" role="group" aria-label="Row size" title="Resize rows (Compact / Standard / Roomy)">
+          <button type="button" class="tp-density-btn" data-density="compact" title="Compact rows">S</button>
+          <button type="button" class="tp-density-btn active" data-density="standard" title="Standard rows">M</button>
+          <button type="button" class="tp-density-btn" data-density="roomy" title="Roomy rows">L</button>
+        </div>
+      </div>
+      <div id="tpSourceList" class="tp-list"></div>
+    </section>
+
+    <!-- Draggable Splitter between Library and Composer/Basket Dock -->
+    <div id="splitLibraryCite" class="tp-splitter tp-splitter-main hidden" role="separator" title="Drag to resize · Double-click to reset">
+      <span class="tp-splitter-grip"></span>
+    </div>
+
+    <!-- Pane 2: Composer + Multi-Cite Basket Dock -->
+    <section id="composerDock" class="tp-dock hidden">
+      <!-- Selected Source Cite Composer -->
+      <div id="citeControls" class="tp-pane tp-cite-pane hidden">
+        <div class="tp-cite-head">
+          <div id="selectedTitle" class="tp-selected-title"></div>
+          <button id="btnCloseCite" type="button" class="tp-mini-close" title="Collapse cite composer">×</button>
+        </div>
+        <div class="tp-mini-grid">
+          <input id="tpPinpoint" type="text" placeholder="Pinpoint (e.g. 42 [18])" />
+          <input id="tpJudge" type="text" placeholder="Judge (e.g. Nettle J)" />
+        </div>
+        <div id="tpPreview" class="tp-preview"></div>
+        <div class="tp-mini-grid">
+          <button id="btnInsertNow" class="tp-btn tp-btn-primary tp-btn-compact">Insert Footnote</button>
+          <button id="btnAddToBasket" class="tp-btn tp-btn-secondary tp-btn-compact" title="Add to multi-source footnote basket">+ Combine in fn</button>
+        </div>
+
+        <details id="tpMiscDetails" class="tp-misc">
+          <summary class="tp-misc-summary">
+            <span>Miscellaneous options</span>
+            <span id="tpMiscBadge" class="tp-misc-badge hidden">0</span>
+          </summary>
+          <div class="tp-misc-body">
+            <div class="tp-mini-grid">
+              <input id="tpPrefix" type="text" placeholder="Prefix (e.g. See, eg,)" />
+              <input id="tpSuffix" type="text" placeholder="Suffix (optional)" />
+            </div>
+            <select id="tpQuoteClause" class="tp-select" title="Quotation parenthetical (AGLC4 r 1.5.7)">
+              <option value="">Quotation clause: None (r 1.5.7)</option>
+              <option value="(emphasis added)">(emphasis added)</option>
+              <option value="(emphasis in original)">(emphasis in original)</option>
+              <option value="(emphasis altered)">(emphasis altered)</option>
+              <option value="(emphasis omitted)">(emphasis omitted)</option>
+              <option value="(citations omitted)">(citations omitted)</option>
+              <option value="(emphasis added) (citations omitted)">(emphasis added) (citations omitted)</option>
+              <option value="(emphasis in original) (citations omitted)">(emphasis in original) (citations omitted)</option>
+            </select>
+            <select id="tpCaseNameMode" class="tp-select" title="Case name display (AGLC4 r 2.1.15)">
+              <option value="auto" selected>Case name: Auto-omit if in Word sentence (r 2.1.15)</option>
+              <option value="omit">Case name: Always omit (already in text)</option>
+              <option value="include">Case name: Always include in footnote</option>
+            </select>
+            <input id="tpLegStatus" class="tp-input-full" type="text" placeholder="Legislative status (r 3.8, e.g. as enacted / as at 1 July 2018)" />
+            <div class="tp-mini-grid">
+              <select id="tpCitingRel" class="tp-select-inline" title="Secondary referral / Case &amp; Legislative history (rr 1.3, 2.5, 3.8)">
+                <option value="">No secondary ref</option>
+                <optgroup label="Referrals (r 1.3)">
+                  <option value="citing">citing</option>
+                  <option value="cited in">cited in</option>
+                  <option value="quoting">quoting</option>
+                  <option value="quoted in">quoted in</option>
+                  <option value="discussing">discussing</option>
+                  <option value="discussed in">discussed in</option>
+                </optgroup>
+                <optgroup label="Case History (r 2.5)">
+                  <option value="affd">affd</option>
+                  <option value="revd">revd</option>
+                </optgroup>
+                <optgroup label="Legislative History (r 3.8)">
+                  <option value="as amended by">as amended by</option>
+                  <option value="later amended by">later amended by</option>
+                  <option value="amending">amending</option>
+                  <option value="as repealed by">as repealed by</option>
+                  <option value="repealing">repealing</option>
+                  <option value="as inserted by">as inserted by</option>
+                  <option value="inserting">inserting</option>
+                </optgroup>
+              </select>
+              <select id="tpCitingSource" class="tp-select-inline hidden" title="Secondary source"></select>
+            </div>
+            <input id="tpCitingPinpoint" type="text" class="tp-input-full hidden" placeholder="Target source pinpoint (e.g. 532 [1])" />
+          </div>
+        </details>
+      </div>
+
+      <!-- Draggable Splitter between Cite Composer and Footnote Basket -->
+      <div id="splitCiteBasket" class="tp-splitter tp-splitter-v hidden" role="separator" title="Drag to resize basket · Double-click to reset">
+        <span class="tp-splitter-grip"></span>
+      </div>
+
+      <!-- Collapsible & Resizable Multi-Cite Staging Basket -->
+      <div id="basketCard" class="tp-pane tp-basket-pane hidden">
+        <div class="tp-basket-head">
+          <button id="btnToggleBasket" type="button" class="tp-basket-toggle" aria-expanded="true" title="Collapse or expand footnote basket">
+            <span class="tp-basket-chev">▾</span>
+            <span class="tp-label">Basket (<span id="basketCount">0</span>)</span>
+          </button>
+          <div class="tp-basket-actions">
+            <button id="btnInsertBasket" class="tp-btn tp-btn-primary tp-btn-xs" title="Insert all queued sources as one combined footnote">Insert (; )</button>
+            <button id="btnClearBasket" class="tp-link">Clear</button>
+          </div>
+        </div>
+        <div id="basketList" class="tp-basket"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="tp-footer">
+    <div class="tp-footer-left">
+      <span id="hostDot" class="tp-host-dot" title="Connecting…"></span>
+      <span id="hostStatus" class="sr-only">Connecting…</span>
+      <span id="tpStatus">Ready</span>
+    </div>
+    <a href="/" target="_blank" class="tp-link">Open Studio ↗</a>
+  </footer>
+
+  <script type="module" src="/word-addin/taskpane.js?v=6"></script>
+</body>
+</html>

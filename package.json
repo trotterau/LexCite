@@ -1,0 +1,28 @@
+{
+  "name": "lexcite",
+  "version": "1.0.0",
+  "description": "LexCite — Open-source 100% deterministic AGLC4 legal reference manager and Microsoft Word Office.js Add-in",
+  "author": "trotterau",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/trotterau/lexcite.git"
+  },
+  "homepage": "https://github.com/trotterau/lexcite#readme",
+  "bugs": {
+    "url": "https://github.com/trotterau/lexcite/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node server/server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "audit:aglc4": "node scripts/audit-aglc4.mjs",
+    "install:word:mac": "bash scripts/install-word-mac.sh",
+    "uninstall:word:mac": "bash scripts/uninstall-word-mac.sh",
+    "install:word:win": "powershell -ExecutionPolicy Bypass -File scripts/install-word-win.ps1",
+    "uninstall:word:win": "powershell -ExecutionPolicy Bypass -File scripts/uninstall-word-win.ps1"
+  }
+}

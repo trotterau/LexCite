@@ -1,0 +1,30 @@
+# macOS / OS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+desktop.ini
+
+# Node / Electron build artifacts
+node_modules/
+desktop-win/node_modules/
+desktop-win/dist/
+dist/
+release/
+*.log
+npm-debug.log*
+
+# Local user data & private certificates (never commit!)
+.lexcite/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.key
+*.crt
+*.pem
+
+# Compiled macOS app bundle (built automatically via GitHub Actions on release)
+LexCite.app/
+
+# Internal scratch / handoff notes
+LEXCITE_HANDOFF.md

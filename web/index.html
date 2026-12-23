@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LexCite — AGLC4 Reference Manager</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231a6ef5'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-size='40' font-weight='700' fill='%23ffffff'%3E%C2%A7%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/studio.css?v=10" />
+</head>
+<body>
+  <!-- Unified Full-Bleed macOS Liquid Glass Top Bar (Traffic lights integrate directly here) -->
+  <header class="windowbar" id="windowbar">
+    <div class="windowbar-left">
+      <nav class="seg-tabs" role="tablist">
+        <button class="seg-tab active" data-view="library">
+          <svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11M2 6.5h4M2 9.5h4"/></svg>
+          Library
+        </button>
+        <button class="seg-tab" data-view="essay">
+          <svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2.5h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/></svg>
+          Essay
+        </button>
+        <button class="seg-tab" data-view="linter">
+          <svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2 13 4.3v3.5c0 3-2.1 5.1-5 6-2.9-.9-5-3-5-6V4.3L8 2.2z"/><path d="m6 8.2 1.4 1.4 2.8-2.8"/></svg>
+          Linter <span id="lintBadge" class="badge hidden">0</span>
+        </button>
+        <button class="seg-tab" data-view="word">
+          <svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2h5l3 3v9a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M5.5 8.5 6.7 12l1.3-2.8L9.3 12l1.2-3.5"/></svg>
+          Word
+        </button>
+      </nav>
+    </div>
+
+    <div class="windowbar-right">
+      <button class="win-pill" data-view="pdfs" id="btnOpenPdfsTab">
+        <svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2h5l3 3v9a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M9.5 2v3h3"/></svg>
+        PDF <span id="pdfCountBadge" class="mini-pill">0</span>
+      </button>
+      <div class="export-menu-wrap" id="exportMenuWrap">
+        <button id="btnExport" class="win-icon-btn" title="Export library (JSON, BibTeX, RIS, CSL-JSON)">
+          <svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5m0 0 2.5-2.5M8 10 5.5 7.5"/><path d="M3 11.5v1a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5v-1"/></svg>
+        </button>
+        <div id="exportMenu" class="export-menu hidden">
+          <button type="button" data-export="json">LexCite Backup (.json)</button>
+          <button type="button" data-export="bibtex">BibTeX (.bib)</button>
+          <button type="button" data-export="ris">RIS — Zotero / EndNote (.ris)</button>
+          <button type="button" data-export="csl">CSL-JSON (.json)</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- VIEW 1: LIBRARY (Apple Native 3-Pane Split Layout) -->
+  <main id="view-library" class="view active layout-3col">
+    <!-- Left Translucent Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-group">
+        <button class="side-item active" data-nav="all">
+          <span class="side-lbl"><span class="side-ico"><svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/></svg></span><span class="side-txt">My Library</span></span>
+          <span id="countAll" class="side-count">0</span>
+        </button>
+        <button class="side-item" data-nav="recent">
+          <span class="side-lbl"><span class="side-ico"><svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.2"/></svg></span><span class="side-txt">Recently added</span></span>
+        </button>
+        <button class="side-item" data-nav="unfiled">
+          <span class="side-lbl"><span class="side-ico"><svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="11" height="10" rx="2" stroke-dasharray="2.5 2"/></svg></span><span class="side-txt">Unfiled</span></span>
+          <span id="countUnfiled" class="side-count">0</span>
+        </button>
+        <button class="side-item" data-nav="trash">
+          <span class="side-lbl"><span class="side-ico"><svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6 4.5V3.2a.7.7 0 0 1 .7-.7h2.6a.7.7 0 0 1 .7.7v1.3M4.5 4.5l.6 8.3a1.2 1.2 0 0 0 1.2 1.2h3.4a1.2 1.2 0 0 0 1.2-1.2l.6-8.3"/></svg></span><span class="side-txt">Trash</span></span>
+          <span id="countTrash" class="side-count">0</span>
+        </button>
+      </div>
+
+      <div class="sidebar-group">
+        <div class="side-heading">
+          <span>Collections</span>
+          <button id="btnAddCollection" class="side-plus" title="New collection">+</button>
+        </div>
+        <div id="collectionList"></div>
+      </div>
+
+      <div class="sidebar-group">
+        <div class="side-heading">
+          <span>Tags <span id="tagCountLabel" class="muted-inline">0</span></span>
+        </div>
+        <div id="tagSidebarList" class="side-tags"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="footer-row">
+          <button id="btnAboutLexCite" class="footer-about-btn" title="About LexCite, Support &amp; Updates">
+            <span id="aboutFooterLabel">LexCite · trotterau</span>
+            <span id="updateDot" class="update-dot hidden" title="Update available"></span>
+          </button>
+          <button id="btnResetLayout" class="footer-reset" title="Reset pane and column sizes"><svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8a4.5 4.5 0 1 0 1.2-3.1L3 6.5"/><path d="M3 3.5v3h3"/></svg> Reset</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="pane-resizer" data-resize="lib-left" title="Drag to resize sidebar"></div>
+
+    <!-- Middle Pane: Zotero Table -->
+    <section class="center-pane" id="centerDropZone">
+      <div class="center-toolbar">
+        <div class="center-title-wrap">
+          <strong id="centerHeading">My Library</strong>
+          <span id="centerSubcount" class="muted-inline">0 sources</span>
+        </div>
+
+        <div class="center-controls">
+          <button id="btnNewManual" class="btn-blue">+ New</button>
+          <button id="btnToggleMagic" class="btn-tool" title="Add by pasted citation, DOI, ISBN, UN symbol or URL">
+            <svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13.5 10 6m0 0 1.5-1.5L13 6l-1.5 1.5L10 6z"/><path d="M6.5 2.5v1.8M5.6 3.4h1.8M12.5 9.8v1.6M11.7 10.6h1.6"/></svg>
+          </button>
+          <button id="btnImportPdf" class="btn-tool" title="Import PDF &amp; auto-detect citation">
+            <svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2h5l3 3v9a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M9.5 2v3h3M8 7.5v4M6 9.5h4"/></svg>
+          </button>
+          <input id="globalPdfInput" type="file" accept="application/pdf,.pdf" class="hidden" multiple />
+
+          <div class="search-wrap">
+            <svg class="sf-ico search-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+            <input id="searchInput" type="search" placeholder="Search all fields and notes" />
+            <button id="btnInFiles" class="in-files-btn" type="button" title="Also search text inside attached PDFs">In files</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible Magic-Wand Paste Bar -->
+      <form id="quickAddForm" class="magic-bar hidden">
+        <input id="quickInput" type="text" placeholder="Paste a case citation, Act, AustLII URL, DOI, ISBN, or UN Doc symbol…" autocomplete="off" />
+        <button type="submit" class="btn-blue btn-sm">Add</button>
+        <button type="button" id="btnCloseMagic" class="btn-subtle btn-sm">Close</button>
+        <div id="quickStatus" class="magic-status"></div>
+      </form>
+
+      <!-- AGLC4 Category Filter Strip -->
+      <div class="filter-strip">
+        <button class="filter-pill active" data-cat="">All</button>
+        <button class="filter-pill" data-cat="1">Cases</button>
+        <button class="filter-pill" data-cat="2">Legislation</button>
+        <button class="filter-pill" data-cat="0">Secondary</button>
+        <button class="filter-pill" data-cat="3">Treaties</button>
+        <button class="filter-pill" data-cat="4">Other</button>
+        <span id="customOrderPill" class="custom-order-pill hidden" title="Table is in custom order — click any column header to sort normally">Custom order</span>
+      </div>
+
+      <!-- Multi-Select Action Bar (shown when 2+ rows are selected via ⌘ / ⇧ click) -->
+      <div id="multiSelectBar" class="multi-select-bar hidden">
+        <span id="multiSelectCount" class="multi-select-count">0 selected</span>
+        <div class="row-gap">
+          <button type="button" id="btnBulkCopyFn" class="btn-subtle btn-xs">Copy Footnotes</button>
+          <button type="button" id="btnBulkDuplicate" class="btn-subtle btn-xs">Duplicate</button>
+          <button type="button" id="btnBulkRestore" class="btn-subtle btn-xs hidden">Restore</button>
+          <button type="button" id="btnBulkTrash" class="btn-danger-sm">Move to Trash</button>
+          <button type="button" id="btnBulkDeleteForever" class="btn-danger-sm hidden">Delete Forever</button>
+          <button type="button" id="btnBulkClear" class="link-btn">Clear</button>
+        </div>
+      </div>
+
+      <!-- Zotero-style Sortable & Resizable Data Table -->
+      <div class="table-scroll">
+        <table class="source-table" id="sourceTable">
+          <colgroup>
+            <col data-col="title" style="width:45%" />
+            <col data-col="creator" style="width:22%" />
+            <col data-col="year" style="width:9%" />
+            <col data-col="type" style="width:12%" />
+            <col data-col="createdAt" style="width:12%" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="title" data-col="title" aria-sort="none"><span>Title</span><span class="sort-ind" aria-hidden="true"></span><span class="col-resizer"></span></th>
+              <th class="sortable" data-sort="creator" data-col="creator" aria-sort="none"><span>Author</span><span class="sort-ind" aria-hidden="true"></span><span class="col-resizer"></span></th>
+              <th class="sortable" data-sort="year" data-col="year" aria-sort="none"><span>Year</span><span class="sort-ind" aria-hidden="true"></span><span class="col-resizer"></span></th>
+              <th class="sortable" data-sort="type" data-col="type" aria-sort="none"><span>Type</span><span class="sort-ind" aria-hidden="true"></span><span class="col-resizer"></span></th>
+              <th class="sortable" data-sort="createdAt" data-col="createdAt" aria-sort="descending"><span>Added</span><span class="sort-ind" aria-hidden="true">▾</span></th>
+            </tr>
+          </thead>
+          <tbody id="sourceTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Drag-and-drop overlay for importing PDFs -->
+      <div id="dropOverlay" class="drop-overlay hidden">
+        <div class="drop-overlay-box">Drop PDF to import &amp; extract its AGLC4 citation</div>
+      </div>
+    </section>
+
+    <div class="pane-resizer" data-resize="lib-right" title="Drag to resize inspector"></div>
+
+    <!-- Right Inspector Pane -->
+    <aside class="inspector-pane">
+      <div id="editorEmpty" class="inspector-empty">
+        <p>Select a source to inspect and edit its AGLC4 fields, footnote preview, and attached PDFs.</p>
+        <p class="muted-sm">Tip: drag a PDF directly onto the source table to auto-extract its citation.</p>
+      </div>
+
+      <div id="editorContent" class="inspector-content hidden">
+        <!-- Trash Banner (shown only when inspecting a trashed item) -->
+        <div id="trashBanner" class="trash-banner hidden">
+          <span>This source is in the Trash.</span>
+          <div class="row-gap">
+            <button id="btnRestoreSource" class="btn-subtle btn-sm">Restore</button>
+            <button id="btnDeleteForever" class="btn-danger-sm">Delete Forever</button>
+          </div>
+        </div>
+
+        <!-- Duplicate Warning Banner (shown when current source matches another active source) -->
+        <div id="duplicateBanner" class="dup-banner hidden">
+          <span id="duplicateBannerText">Possible duplicate detected.</span>
+          <button id="btnViewDuplicate" type="button" class="btn-subtle btn-xs">View existing</button>
+        </div>
+
+        <!-- Inspector Header -->
+        <div class="inspector-top">
+          <div class="inspector-rule-row">
+            <span id="inspectorTypeLabel" class="inspector-type">Source</span>
+            <span id="inspectorRuleLabel" class="inspector-rule">AGLC4</span>
+          </div>
+          <div class="inspector-title-row">
+            <h2 id="inspectorTitle" class="inspector-title" title="Click to rename display title">(no title)</h2>
+            <input id="inspectorTitleInput" class="inspector-title-input hidden" type="text" placeholder="Display title (leave blank for auto)" />
+            <button id="btnRenameSource" type="button" class="title-ico-btn" title="Rename display title">✎</button>
+            <button id="btnResetAutoTitle" type="button" class="title-auto-btn hidden" title="Revert to automatic title from fields">Auto</button>
+          </div>
+          <div class="inspector-subtabs">
+            <button class="subtab active" data-subtab="info">Info</button>
+            <button class="subtab" data-subtab="notes">Notes <span id="notesCountPill" class="muted-inline"></span></button>
+          </div>
+        </div>
+
+        <!-- INFO SUB-TAB -->
+        <div id="subtab-info" class="subtab-body">
+          <!-- Crisp Footnote + Bibliography Preview Card (Screenshot style) -->
+          <div class="cite-card">
+            <div class="cite-card-head">
+              <span class="cite-card-label">Footnote</span>
+              <div class="cite-card-pin">
+                <span class="pin-lbl">Pinpoint</span>
+                <input id="previewPinpoint" type="text" placeholder="e.g. [57] (Nettle J)" />
+                <button id="btnCopyFootnote" class="copy-ico-btn" title="Copy formatted footnote (with italics)"><svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"/><path d="M10.5 5.5V3.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3.5V10A1.5 1.5 0 0 0 4 11.5h1.5"/></svg></button>
+              </div>
+            </div>
+            <div class="cite-card-fn">
+              <sup class="fn-sup">1</sup> <span id="previewFirst"></span>
+            </div>
+            <div class="cite-card-mini-row">
+              <span class="mini-tag">Later:</span> <span id="previewSubsequent" class="mini-cite"></span>
+              <span class="mini-sep">·</span>
+              <span class="mini-tag">Ibid:</span> <span id="previewIbid" class="mini-cite"></span>
+            </div>
+            <div class="cite-card-divider"></div>
+            <div class="cite-card-head">
+              <span class="cite-card-label" id="previewBibSection">Bibliography</span>
+              <button id="btnCopyBib" class="copy-ico-btn" title="Copy bibliography entry"><svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"/><path d="M10.5 5.5V3.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3.5V10A1.5 1.5 0 0 0 4 11.5h1.5"/></svg></button>
+            </div>
+            <div id="previewBib" class="cite-card-bib"></div>
+          </div>
+
+          <!-- Fields Section (Zotero compact 2-col) -->
+          <div class="insp-section">
+            <div class="insp-section-head">
+              <span>Fields</span>
+              <div class="row-gap">
+                <button id="btnLoadExample" class="link-btn" title="Fill with official AGLC4 example">Fill example</button>
+                <button id="btnTrashSource" class="link-btn danger-link">Trash</button>
+              </div>
+            </div>
+
+            <div class="zfield-row">
+              <label class="zfield-label">Source type</label>
+              <div class="type-picker" id="typePicker">
+                <button type="button" id="typePickerBtn" class="zfield-input type-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="typePickerText">Select source type…</span>
+                  <span class="type-picker-chev">▾</span>
+                </button>
+                <div id="typePickerMenu" class="type-picker-menu hidden" role="listbox">
+                  <div class="type-picker-search-wrap">
+                    <input id="typePickerSearch" type="search" placeholder="Search 124 AGLC4 types (e.g. UK, treaty, Hansard…)" autocomplete="off" />
+                  </div>
+                  <div id="typePickerList" class="type-picker-list"></div>
+                </div>
+              </div>
+            </div>
+            <div id="fieldsForm"></div>
+          </div>
+
+          <!-- Creators Section -->
+          <div id="creatorsSection" class="insp-section hidden">
+            <div class="insp-section-head">
+              <span>Creators</span>
+              <button id="btnAddCreator" class="link-btn">+ Add person / body</button>
+            </div>
+            <div id="creatorsList"></div>
+          </div>
+
+          <!-- Files and Links (PDF Dropzone + Attached PDFs) -->
+          <div class="insp-section">
+            <div class="insp-section-head"><span>Files and links</span></div>
+            <div class="zfield-row">
+              <label class="zfield-label">Source URL</label>
+              <div class="url-row">
+                <input id="metaSourceUrl" class="zfield-input" type="url" placeholder="https://www.austlii.edu.au/..." />
+                <a id="openSourceUrl" href="#" target="_blank" class="copy-ico-btn" title="Open URL"><svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5 9.5 6.5M5.5 6.5l-1.8 1.8a2.5 2.5 0 0 0 3.5 3.5l1.8-1.8M10.5 9.5l1.8-1.8a2.5 2.5 0 0 0-3.5-3.5L7 6"/></svg></a>
+              </div>
+            </div>
+
+            <div id="pdfDropzone" class="pdf-dropzone">
+              <span>Drop a PDF here, or</span>
+              <button type="button" id="btnAttachPdf" class="btn-subtle btn-xs">Attach a file</button>
+              <input id="attachPdfInput" type="file" accept="application/pdf,.pdf" class="hidden" multiple />
+            </div>
+            <div id="attachmentsList" class="att-list"></div>
+          </div>
+
+          <!-- Linked Sources -->
+          <div class="insp-section">
+            <div class="insp-section-head"><span>Linked sources</span></div>
+            <div class="link-picker-row">
+              <select id="linkTargetSelect" class="zfield-input"></select>
+              <button id="btnAddLink" class="btn-subtle btn-xs">+ Link</button>
+            </div>
+            <div id="linkedSourcesList" class="chip-list"></div>
+          </div>
+
+          <!-- Collections Picker -->
+          <div class="insp-section">
+            <div class="insp-section-head"><span>Collections</span></div>
+            <div id="editorCollections" class="chip-list"></div>
+          </div>
+
+          <!-- Tags -->
+          <div class="insp-section">
+            <div class="insp-section-head"><span>Tags</span></div>
+            <div class="tag-editor">
+              <div id="editorTagsList" class="chip-list"></div>
+              <input id="addTagInput" class="tag-add-input" type="text" placeholder="Add tag (press Enter)" />
+            </div>
+          </div>
+
+          <div id="inspectorTimestamps" class="insp-timestamps"></div>
+        </div>
+
+        <!-- NOTES SUB-TAB -->
+        <div id="subtab-notes" class="subtab-body hidden">
+          <div class="insp-section">
+            <div class="insp-section-head"><span>Study Notes &amp; Ratio</span></div>
+            <textarea id="metaNotes" class="notes-area" rows="16" placeholder="Write case ratio, key quotes, pinpoints to remember, or exam notes…"></textarea>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- VIEW 2: BUILT-IN PDF READER -->
+  <main id="view-pdfs" class="view hidden pdfs-layout">
+    <aside class="pdfs-sidebar">
+      <div class="pdfs-side-head">
+        <strong>PDF</strong>
+        <button id="btnPdfViewImport" class="btn-blue btn-xs">+ Import PDF</button>
+      </div>
+      <div id="pdfsList" class="pdfs-list"></div>
+    </aside>
+
+    <div class="pane-resizer" data-resize="pdf-left" title="Drag to resize PDF list"></div>
+
+    <section class="pdf-stage">
+      <div id="pdfEmptyState" class="inspector-empty">
+        <h3>No PDF selected</h3>
+        <p>Attach a PDF to any source in your Library or click <strong>+ Import PDF</strong> to read it here alongside its live AGLC4 citation.</p>
+      </div>
+      <iframe id="pdfFrame" class="pdf-iframe hidden" title="PDF Reader"></iframe>
+    </section>
+
+    <div class="pane-resizer" data-resize="pdf-right" title="Drag to resize Quick Cite panel"></div>
+
+    <aside class="pdf-cite-panel" id="pdfCitePanel">
+      <div id="pdfCiteEmpty" class="muted-sm">Open a PDF to view its citation and take notes while reading.</div>
+      <div id="pdfCiteBody" class="hidden">
+        <div class="insp-section-head">
+          <span id="pdfSourceRule">AGLC4</span>
+          <div class="row-gap">
+            <button id="btnJumpToSource" class="link-btn">Edit in Library →</button>
+            <button id="btnDeleteActivePdf" class="link-btn danger-link" title="Delete this PDF attachment">Delete PDF</button>
+          </div>
+        </div>
+        <h3 id="pdfSourceTitle" class="pdf-src-title"></h3>
+
+        <div class="cite-card" style="margin-top:10px">
+          <div class="cite-card-head">
+            <span class="cite-card-label">Quick Cite</span>
+            <button id="btnPdfCopyFn" class="copy-ico-btn" title="Copy formatted footnote"><svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"/><path d="M10.5 5.5V3.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3.5V10A1.5 1.5 0 0 0 4 11.5h1.5"/></svg></button>
+          </div>
+          <input id="pdfPinpoint" class="zfield-input" type="text" placeholder="Pinpoint (e.g. 42 [18] (Brennan J))" style="margin:6px 0" />
+          <div id="pdfPreviewFn" class="cite-card-bib"></div>
+        </div>
+
+        <div class="insp-section" style="margin-top:14px">
+          <div class="insp-section-head"><span>Reading Notes</span></div>
+          <textarea id="pdfNotes" class="notes-area" rows="12" placeholder="Jot down passages & page numbers while reading…"></textarea>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- VIEW 3: ESSAY FOOTNOTE PLANNER / SANDBOX -->
+  <main id="view-essay" class="view hidden page-scroll">
+    <div class="essay-toolbar">
+      <div class="essay-toolbar-group">
+        <label class="essay-tb-lbl">Draft</label>
+        <select id="essaySelect" class="zfield-input" style="width:auto;min-width:190px"></select>
+        <button id="btnNewEssay" class="btn-subtle btn-xs">+ New Draft</button>
+        <button id="btnRenameEssay" class="btn-subtle btn-xs">Rename</button>
+        <button id="btnDeleteEssay" class="btn-danger-sm" title="Delete current draft">Delete</button>
+      </div>
+      <div class="essay-toolbar-group">
+        <label class="essay-tb-lbl">Collection scope</label>
+        <select id="essayCollectionFilter" class="zfield-input" style="width:auto;min-width:190px"></select>
+        <button id="btnClearEssay" class="btn-subtle btn-xs" title="Remove all footnotes in this draft">Clear</button>
+      </div>
+    </div>
+
+    <div class="essay-layout">
+      <section class="card-panel">
+        <div class="panel-head">
+          <div>
+            <h2 id="essayHeading">Essay Footnote Planner</h2>
+            <p class="muted-sm">Draft &amp; verify footnote chains per assignment (<code>Ibid</code>, <code>(n X)</code>, <code>; </code>, short titles) — ideal for Google Docs, Pages, or checking your Word sequence.</p>
+          </div>
+          <button id="btnAddFootnote" class="btn-blue">+ Add Footnote</button>
+        </div>
+        <div id="essayBuilder"></div>
+      </section>
+
+      <div class="essay-right-col">
+        <section class="card-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Rendered AGLC4 Footnotes</h2>
+              <p class="muted-sm">Live sequence with automatic <code>Ibid</code>, <code>(n X)</code> cross-references and short titles.</p>
+            </div>
+            <button id="btnCopyEssay" class="btn-subtle">Copy Footnotes</button>
+          </div>
+          <div id="essayOutput" class="essay-output"></div>
+        </section>
+
+        <section class="card-panel essay-bib-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Bibliography</h2>
+              <p id="essayBibSubtitle" class="muted-sm">AGLC4 Rule 1.13 · Automatically grouped into Sections A–E with inverted first authors.</p>
+            </div>
+            <div class="row-gap">
+              <select id="essayBibScope" class="zfield-input bib-scope-select" title="Choose bibliography scope"></select>
+              <button id="btnCopyEssayBib" class="btn-blue btn-sm">Copy Bibliography</button>
+            </div>
+          </div>
+          <div id="essayBibOutput" class="bib-output"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- VIEW 4: AGLC4 LINTER -->
+  <main id="view-linter" class="view hidden page-scroll">
+    <div class="essay-toolbar lint-toolbar">
+      <div class="essay-toolbar-group">
+        <label class="essay-tb-lbl" for="lintCollectionFilter">Scope</label>
+        <select id="lintCollectionFilter" class="zfield-input" style="width:auto;min-width:220px"></select>
+      </div>
+      <div class="essay-toolbar-group">
+        <button id="btnRunLint" class="btn-subtle btn-xs">Re-run Audit</button>
+        <button id="btnApplyAllFixes" class="btn-blue btn-xs hidden">Apply All Auto-Fixes</button>
+      </div>
+    </div>
+
+    <div class="card-panel narrow-panel">
+      <div class="panel-head">
+        <div>
+          <h2>AGLC4 Compliance Linter</h2>
+          <p class="muted-sm">Deterministic audit for missing required fields, parallel citations, <code>v.</code>, <code>(No 2)</code>, years inside Act titles, and 1st editions.</p>
+        </div>
+      </div>
+      <div id="lintSummary" class="lint-summary"></div>
+      <div id="lintResults"></div>
+    </div>
+  </main>
+
+  <!-- VIEW 6: WORD SETUP -->
+  <main id="view-word" class="view hidden page-scroll">
+    <div class="card-panel narrow-panel">
+      <div class="panel-head">
+        <div>
+          <h2>Microsoft Word Add-in Setup</h2>
+          <p class="muted-sm">Insert dynamic AGLC4 footnotes and Section A–E bibliographies directly inside Microsoft Word on macOS and Windows.</p>
+        </div>
+        <div class="row-gap">
+          <a href="/word-addin/taskpane.html" target="_blank" class="btn-subtle">Preview Sidebar ↗</a>
+          <button id="btnRefreshWordStatus" class="btn-subtle">Refresh Status</button>
+        </div>
+      </div>
+
+      <div id="wordStatusCards" class="status-grid"></div>
+
+      <div class="setup-box">
+        <h4>Setup Steps</h4>
+        <ol class="setup-steps">
+          <li>
+            <strong>Install into Microsoft Word:</strong> Click below — or run <code>Install for Microsoft Word.command</code> (macOS) / <code>Install for Microsoft Word.bat</code> (Windows) in your LexCite folder to also trust the localhost HTTPS certificate automatically.
+            <div style="margin-top:6px"><button id="btnInstallManifest" class="btn-blue btn-sm">Install Word Manifest Now</button></div>
+          </li>
+          <li><strong>Keep LexCite open:</strong> Launch <strong>LexCite</strong> before writing in Word.</li>
+          <li><strong>Open in Word:</strong> <strong>Home</strong> tab → <strong>Add-ins</strong> → <strong>Developer Add-ins</strong> (macOS) or <strong>Shared Folder</strong> (Windows) → <strong>LexCite AGLC4</strong>.</li>
+        </ol>
+        <p class="muted-sm" style="margin-top:10px">Database file: <code id="wordDbPath">~/.lexcite/lexcite.sqlite</code></p>
+      </div>
+    </div>
+  </main>
+
+  <div id="lexDialogBackdrop" class="lex-dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lexDialogTitle">
+    <form id="lexDialogForm" class="lex-dialog">
+      <h3 id="lexDialogTitle" class="lex-dialog-title">Confirm</h3>
+      <p id="lexDialogMsg" class="lex-dialog-msg"></p>
+      <input id="lexDialogInput" class="zfield-input lex-dialog-input hidden" type="text" autocomplete="off" />
+      <div class="lex-dialog-actions">
+        <button type="button" id="lexDialogCancel" class="btn-subtle btn-sm">Cancel</button>
+        <button type="submit" id="lexDialogOk" class="btn-blue btn-sm">OK</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="aboutModalBackdrop" class="lex-dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
+    <div class="lex-dialog about-modal">
+      <div class="about-hero">
+        <div class="about-mark">§</div>
+        <div>
+          <h3 id="aboutModalTitle" class="lex-dialog-title">LexCite <span id="aboutVersion" class="about-ver">v1.0.0</span></h3>
+          <p class="about-byline">Created by <strong>trotterau</strong> · Open Source (MIT License)</p>
+        </div>
+      </div>
+      <p class="about-desc">100% deterministic AGLC4 legal reference manager &amp; Microsoft Word add-in. Your library stays private on your device.</p>
+
+      <div class="about-update-card">
+        <div id="aboutUpdateStatus" class="about-update-status">Ready to check for updates.</div>
+        <div class="about-update-actions">
+          <button type="button" id="btnCheckUpdates" class="btn-subtle btn-xs">Check for Updates</button>
+          <a id="btnDownloadUpdate" href="https://github.com/trotterau/lexcite/releases/latest" target="_blank" rel="noopener" class="btn-blue btn-xs hidden">Download Update ↗</a>
+        </div>
+      </div>
+
+      <div class="about-links">
+        <button type="button" id="btnReportBug" class="btn-subtle btn-sm">Report Bug / Send Error ↗</button>
+        <a href="https://github.com/trotterau/lexcite" target="_blank" rel="noopener" class="btn-subtle btn-sm">GitHub Repo ↗</a>
+      </div>
+      <p class="about-hint">Clicking <strong>Report Bug / Send Error</strong> opens a pre-filled GitHub issue (notifying <strong>trotterau</strong>) with your version and recent error details — never your citations or notes.</p>
+
+      <div class="lex-dialog-actions">
+        <button type="button" id="btnCloseAbout" class="btn-blue btn-sm">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rowContextMenu" class="ctx-menu hidden" role="menu"></div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="/studio.js"></script>
+</body>
+</html>
