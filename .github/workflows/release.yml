@@ -24,7 +24,7 @@ jobs:
   build-macos:
     name: Build macOS App (Apple Silicon + Bundled Node)
     needs: test
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -43,7 +43,7 @@ jobs:
             native/LexCiteApp.m -o "$APP/Contents/MacOS/LexCite"
 
           cp native/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-          sed "s/<string>1.0.0<\/string>/<string>${VERSION}<\/string>/g" native/Info.plist > "$APP/Contents/Info.plist"
+          sed -E "s/<string>[0-9]+\.[0-9]+\.[0-9]+<\/string>/<string>${VERSION}<\/string>/g" native/Info.plist > "$APP/Contents/Info.plist"
 
           # Bundle LexCite app code inside LexCite.app (single drag-to-Applications bundle!)
           cp -R engine server web word-addin scripts package.json "$APP/Contents/Resources/lexcite/"

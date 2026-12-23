@@ -1,6 +1,6 @@
 {
   "name": "lexcite-windows",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "LexCite — Standalone Windows Desktop App (Electron + Auto-Updater)",
   "author": "trotterau",
   "license": "MIT",

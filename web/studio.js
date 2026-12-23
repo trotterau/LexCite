@@ -390,7 +390,7 @@ async function init() {
 
 /* ---------------- About, Error Reporting & GitHub Releases Auto-Update ---------------- */
 const appMeta = {
-  version: '1.0.2',
+  version: '1.0.3',
   author: 'trotterau',
   githubRepo: 'trotterau/lexcite',
   platform: navigator.platform || 'unknown',
