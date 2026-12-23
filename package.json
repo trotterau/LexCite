@@ -1,9 +1,9 @@
 {
   "name": "lexcite",
   "version": "1.0.3",
-  "description": "LexCite — Open-source 100% deterministic AGLC4 legal reference manager and Microsoft Word Office.js Add-in",
+  "description": "LexCite — Free, source-available (non-commercial) 100% deterministic AGLC4 legal reference manager and Microsoft Word Office.js Add-in",
   "author": "trotterau",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "https://github.com/trotterau/lexcite.git"

@@ -3,7 +3,7 @@
   "version": "1.0.3",
   "description": "LexCite — Standalone Windows Desktop App (Electron + Auto-Updater)",
   "author": "trotterau",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "main": "main.mjs",
   "type": "module",
   "scripts": {
