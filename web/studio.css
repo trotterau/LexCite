@@ -1436,8 +1436,21 @@ html.macos-native .side-item.active .side-ico { color: var(--blue); }
   align-items: center;
 }
 .about-hint {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-size: 11px;
   line-height: 1.4;
   color: var(--muted);
+}
+.about-disclaimer {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--glass-field);
+  border: 0.5px solid var(--border-soft);
+  font-size: 10.8px;
+  line-height: 1.42;
+  color: var(--muted);
+}
+.about-disclaimer strong {
+  color: var(--text);
 }

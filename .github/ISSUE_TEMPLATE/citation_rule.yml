@@ -1,0 +1,40 @@
+name: AGLC4 Citation Rule Issue
+description: Report an incorrect AGLC4 footnote, bibliography entry, short title, or parser result
+title: "[AGLC4]: "
+labels: ["aglc4"]
+body:
+  - type: input
+    id: rule
+    attributes:
+      label: AGLC4 Rule Number
+      placeholder: "e.g. r 2.2.1, r 3.1.4, r 1.4.3 (Ibid)"
+    validations:
+      required: true
+  - type: input
+    id: source_type
+    attributes:
+      label: Source Type in LexCite
+      placeholder: "e.g. Reported case (round brackets), Act of Parliament, Journal article"
+    validations:
+      required: true
+  - type: textarea
+    id: input_data
+    attributes:
+      label: Input pasted or fields entered
+      placeholder: Paste the citation string or list the fields you typed in.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What LexCite produced
+      placeholder: Paste the exact footnote or bibliography line LexCite generated.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected AGLC4 output
+      placeholder: Write what the AGLC4 4th edition manual requires instead.
+    validations:
+      required: true

@@ -56,7 +56,18 @@ npm run audit:aglc4
 ## Updates & Support
 
 - **Automatic Updates:** LexCite checks [GitHub Releases](https://github.com/trotterau/lexcite/releases) automatically and notifies you when a new version is available (Windows updates install automatically via `electron-updater`; macOS links directly to the latest release). Your database at `~/.lexcite/lexcite.sqlite` is never overwritten.
-- **Report a Bug / Request a Feature:** Click **LexCite · by trotterau** at the bottom of the sidebar → **Report Bug / Send Error**, or open an issue at [github.com/trotterau/lexcite/issues](https://github.com/trotterau/lexcite/issues).
+- **Report a Bug / Request a Feature:** Click **LexCite · trotterau** at the bottom of the sidebar → **Report Bug / Send Error**, or open an issue at [github.com/trotterau/LexCite/issues](https://github.com/trotterau/LexCite/issues).
+
+---
+
+## Disclaimer
+
+LexCite is an independent, free, open-source study tool created by **trotterau** and is **not affiliated with, endorsed by, or officially connected to** the Melbourne University Law Review Association or the editors of the *Australian Guide to Legal Citation (4th ed)* (AGLC4).
+
+By downloading, installing, or using LexCite, you acknowledge that you do so **voluntarily and at your own discretion and risk**:
+
+- **Verify your work:** Although LexCite is deterministically tested against AGLC4 rules, **you remain solely responsible for checking every citation, footnote, pinpoint, and bibliography** before submitting academic assignments, theses, or legal documents.
+- **No warranty or liability:** LexCite is provided **"AS IS"** without warranty of any kind (see the [MIT License](LICENSE)). The author accepts no liability for any citation errors, academic or grade consequences, software defects, or data loss. Always keep independent backups of important documents and your library (`Export → LexCite Backup (.json)`).
 
 ---
 

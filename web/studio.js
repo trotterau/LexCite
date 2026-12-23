@@ -59,10 +59,16 @@ async function api(path, opts = {}) {
       body: opts.rawBody ? opts.rawBody : (opts.body ? JSON.stringify(opts.body) : undefined)
     });
   } catch (err) {
+    recordDiagError('API Network', `${opts.method || 'GET'} ${String(path).split('?')[0]} — unreachable`);
     throw new Error('Cannot reach the local LexCite server. Check that LexCite is running and try again.');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+  if (!res.ok) {
+    const cleanPath = String(path).split('?')[0].replace(/\/[a-f0-9]{8,}\b/gi, '/:id');
+    const msg = data.error || `Request failed (HTTP ${res.status})`;
+    recordDiagError('API Error', `${opts.method || 'GET'} ${cleanPath} -> HTTP ${res.status}: ${String(msg).slice(0, 140)}`);
+    throw new Error(msg);
+  }
   return data;
 }
 
@@ -384,25 +390,42 @@ async function init() {
 
 /* ---------------- About, Error Reporting & GitHub Releases Auto-Update ---------------- */
 const appMeta = {
-  version: '1.0.0',
+  version: '1.0.1',
   author: 'trotterau',
   githubRepo: 'trotterau/lexcite',
   platform: navigator.platform || 'unknown',
-  lastError: null,
+  health: null,
+  recentErrors: [],
   lastUpdate: null
 };
 
+function recordDiagError(kind, detail) {
+  const clean = String(detail || 'Unknown error').replace(/\s+/g, ' ').trim().slice(0, 220);
+  const stamp = new Date().toISOString().slice(11, 19) + 'Z';
+  appMeta.recentErrors.push(`[${stamp}] ${kind}: ${clean}`);
+  if (appMeta.recentErrors.length > 6) appMeta.recentErrors.shift();
+}
+
 window.addEventListener('error', (ev) => {
-  appMeta.lastError = `${ev.message || 'Unknown error'} (${ev.filename ? ev.filename.split('/').pop() : 'ui'}:${ev.lineno || 0})`;
+  const file = ev.filename ? ev.filename.split('/').pop() : 'ui';
+  recordDiagError('JS Error', `${ev.message || 'Unknown error'} (${file}:${ev.lineno || 0})`);
 });
 window.addEventListener('unhandledrejection', (ev) => {
   const r = ev.reason;
-  appMeta.lastError = (r && r.message) ? String(r.message) : String(r || 'Unhandled promise rejection');
+  const msg = (r && r.message) ? String(r.message) : String(r || 'Unhandled promise rejection');
+  recordDiagError('Promise Error', msg);
 });
+
+function detectAppMode() {
+  if (document.documentElement.classList.contains('macos-native-toolbar')) return 'macOS Native App (LexCite.app)';
+  if (window.lexciteDesktop) return `Desktop App (Electron / ${window.lexciteDesktop.platform || 'win32'})`;
+  return 'Web Browser';
+}
 
 async function initAppMetaAndUpdates() {
   try {
     const h = await api('/api/health');
+    appMeta.health = h;
     if (h.version) appMeta.version = h.version;
     if (h.author) appMeta.author = h.author;
     if (h.githubRepo) appMeta.githubRepo = h.githubRepo;
@@ -458,19 +481,47 @@ async function checkForUpdates(force = false, silent = false) {
   }
 }
 
+function buildDiagnosticsMarkdown() {
+  const h = appMeta.health || {};
+  const selectedSrc = state.sources.find((s) => s.id === state.selectedId);
+  const selectedType = selectedSrc?.type || 'none';
+  const lines = [
+    `- **App Version:** v${appMeta.version}`,
+    `- **App Mode:** ${detectAppMode()}`,
+    `- **Platform / Viewport:** ${appMeta.platform} (${window.innerWidth}×${window.innerHeight})`,
+    `- **Active View:** ${state.activeView || 'library'}`,
+    `- **Selected Source Type:** \`${selectedType}\``,
+    `- **Library Stats:** ${(state.allActiveSources || state.sources || []).length} sources, ${(state.collections || []).length} collections, ${(state.essays || []).length} essay drafts`,
+    `- **Word Add-in Status:** HTTPS=${h.httpsPort ? 'active' : 'inactive'}, Cert=${h.certSource || 'none'}, Manifest=${h.wordManifestInstalled ? 'installed' : 'not installed'}`,
+    `- **Recent Errors (sanitized):**`
+  ];
+  if (appMeta.recentErrors.length) {
+    lines.push('```text');
+    for (const e of appMeta.recentErrors) lines.push(e);
+    lines.push('```');
+  } else {
+    lines.push('  None captured in this session');
+  }
+  return lines.join('\n');
+}
+
 function buildBugReportUrl() {
-  const title = appMeta.lastError
-    ? `Bug report (v${appMeta.version}): ${appMeta.lastError.slice(0, 72)}`
+  const latestErr = appMeta.recentErrors[appMeta.recentErrors.length - 1] || '';
+  const title = latestErr
+    ? `Bug (v${appMeta.version}): ${latestErr.replace(/^\[[^\]]+\]\s*/, '').slice(0, 72)}`
     : `Bug report / Feedback (LexCite v${appMeta.version})`;
   const bodyLines = [
     '### What happened?',
-    '_(Describe what you clicked or pasted, and what you expected to happen.)_',
+    '_(Describe what you clicked, pasted, or expected to see.)_',
     '',
-    '### Environment',
-    `- **App Version:** v${appMeta.version}`,
-    `- **Platform:** ${appMeta.platform}`,
-    `- **Active View:** ${state.activeView || 'library'}`,
-    appMeta.lastError ? `- **Last Captured Error:** \`${appMeta.lastError}\`` : '- **Last Captured Error:** None captured'
+    '### Steps to reproduce',
+    '1. ',
+    '2. ',
+    '',
+    '### Expected result (include AGLC4 rule # if this is a citation issue)',
+    '',
+    '### Sanitized Diagnostics (no personal citations or notes included)',
+    buildDiagnosticsMarkdown()
   ];
   const params = new URLSearchParams({
     title,
@@ -3256,6 +3307,14 @@ function bindEvents() {
   });
   $('btnReportBug')?.addEventListener('click', () => {
     window.open(buildBugReportUrl(), '_blank', 'noopener');
+  });
+  $('btnCopyDiagnostics')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(buildDiagnosticsMarkdown());
+      toast('Copied sanitized diagnostics to clipboard.');
+    } catch {
+      toast('Could not copy diagnostics.');
+    }
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('aboutModalBackdrop')?.classList.contains('hidden')) {

@@ -1,0 +1,54 @@
+name: App / Word Add-in Bug Report
+description: Report a bug in LexCite Studio (macOS / Windows) or the Microsoft Word Add-in
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Tip: you can click **LexCite · trotterau → Copy Diagnostics** inside the app to paste environment info below (no private citations or notes are included).
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating System
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows 11 / 10
+        - Running from source / Browser
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did this happen?
+      options:
+        - Library / Inspector
+        - Magic Wand / Parser
+        - Essay Planner / Bibliography
+        - AGLC4 Linter
+        - Microsoft Word Add-in
+        - PDF Import / Reader
+        - Installer / Updates
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      placeholder: Describe what you did, what went wrong, and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click / paste ...
+        3. See error ...
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics & Screenshots (optional)
+      description: Paste output from About → Copy Diagnostics, or drag-and-drop a screenshot.
