@@ -6,7 +6,7 @@ Your library stays **100% local and private** in a single SQLite database (`~/.l
 
 ## Features
 
-- **124 AGLC4 Source Types** across Chapters 1–26 (Australian, UK, US, NZ, Canadian, EU, UN, Treaties, Legislation, Cases, Secondary Sources & Foreign Materials), verified against **135/135** official AGLC4 manual checks and **272+** automated tests.
+- **124 AGLC4 Source Types** across Chapters 1–26 (Australian, UK, US, NZ, Canadian, EU, UN, Treaties, Legislation, Cases, Secondary Sources & Foreign Materials).
 - **Magic Wand Smart Parser:** Paste raw case citations (`[2023] HCA 30`, AustLII/Jade headers, `(1992) 177 CLR 248`), legislation, DOIs, ISBNs, URLs, or APA/Chicago/MLA references — LexCite parses and enriches them automatically.
 - **Deterministic Document Engine:** Automatic `Ibid`, `(n X)` cross-references, short-title definitions, same-author disambiguation, intra-footnote `at` repeats (r 1.4.6), and Section A–E Bibliographies (r 1.13).
 - **AGLC4 Compliance Linter:** Audits your entire library or individual collections for missing required fields, retro MNCs, parallel citations, `v.`, `(No 2)` brackets, and 1st editions.
