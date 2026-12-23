@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LexCite — AGLC4 Reference Manager</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231a6ef5'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Georgia,serif' font-size='40' font-weight='700' fill='%23ffffff'%3E%C2%A7%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/studio.css?v=11" />
+  <link rel="stylesheet" href="/studio.css?v=12" />
 </head>
 <body>
   <!-- Unified Full-Bleed macOS Liquid Glass Top Bar (Traffic lights integrate directly here) -->
@@ -549,12 +549,17 @@
         </div>
       </div>
 
+      <label class="about-optin" for="chkIncludeCitation">
+        <input type="checkbox" id="chkIncludeCitation" />
+        <span id="chkIncludeCitationLabel">Include currently selected citation (fields &amp; rendered output; never notes)</span>
+      </label>
+
       <div class="about-links">
         <button type="button" id="btnReportBug" class="btn-subtle btn-sm">Report Bug / Send Error ↗</button>
         <button type="button" id="btnCopyDiagnostics" class="btn-subtle btn-sm">Copy Diagnostics</button>
         <a href="https://github.com/trotterau/lexcite" target="_blank" rel="noopener" class="btn-subtle btn-sm">GitHub ↗</a>
       </div>
-      <p class="about-hint">Bug reports include version, platform, Word setup status, selected source type, and recent sanitized errors — never your citations, titles, or notes.</p>
+      <p class="about-hint">By default, reports include only environment, Word setup status, source type, and sanitized errors — tick the box above only if you want to share the selected citation.</p>
 
       <div class="about-disclaimer">
         <strong>Disclaimer:</strong> LexCite is provided voluntarily “as is” under the MIT License and is not affiliated with AGLC4/MULR. You remain solely responsible for verifying all citations before submission; the author is not liable for any errors, academic outcomes, or data loss.

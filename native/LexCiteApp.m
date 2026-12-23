@@ -1,6 +1,24 @@
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
+#import <objc/message.h>
+
+// Runtime helpers for macOS 26+ Liquid Glass APIs so this file compiles cleanly on macOS 14/15/26 SDKs
+static inline void LexSetIntegerProp(id obj, SEL sel, NSInteger val) {
+    if (obj && [obj respondsToSelector:sel]) {
+        ((void (*)(id, SEL, NSInteger))objc_msgSend)(obj, sel, val);
+    }
+}
+static inline void LexSetFloatProp(id obj, SEL sel, CGFloat val) {
+    if (obj && [obj respondsToSelector:sel]) {
+        ((void (*)(id, SEL, CGFloat))objc_msgSend)(obj, sel, val);
+    }
+}
+static inline void LexSetObjectProp(id obj, SEL sel, id val) {
+    if (obj && [obj respondsToSelector:sel]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(obj, sel, val);
+    }
+}
 
 static NSInteger const kDefaultHttpPort = 38480;
 
@@ -442,10 +460,9 @@ static NSToolbarItemIdentifier const kToolbarInspectorId = @"LexCiteToolbarInspe
     }
 
     NSRect targetLocal = NSMakeRect(localX, localY, localW, localH);
-    if (@available(macOS 26.0, *)) {
-        if ([self.sidebarPillGlassView isKindOfClass:[NSGlassEffectView class]]) {
-            ((NSGlassEffectView *)self.sidebarPillGlassView).cornerRadius = localH * 0.5;
-        }
+    Class glassCls = NSClassFromString(@"NSGlassEffectView");
+    if (glassCls && [self.sidebarPillGlassView isKindOfClass:glassCls]) {
+        LexSetFloatProp(self.sidebarPillGlassView, @selector(setCornerRadius:), localH * 0.5);
     } else if (self.sidebarPillGlassView.layer) {
         self.sidebarPillGlassView.layer.cornerRadius = localH * 0.5;
     }
@@ -630,9 +647,7 @@ static NSToolbarItemIdentifier const kToolbarInspectorId = @"LexCiteToolbarInspe
         item.toolTip = @"Create a new AGLC4 source (⌘N)";
         item.image = [NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:@"New Source"];
         item.bordered = YES;
-        if (@available(macOS 26.0, *)) {
-            item.style = NSToolbarItemStyleProminent;
-        }
+        LexSetIntegerProp(item, @selector(setStyle:), 1); // NSToolbarItemStyleProminent on macOS 26+
         item.target = self;
         item.action = @selector(toolbarNewSource:);
         self.addSourceItem = item;
@@ -723,16 +738,20 @@ static NSToolbarItemIdentifier const kToolbarInspectorId = @"LexCiteToolbarInspe
         [self.viewTabsControl setLabel:lintLabel forSegment:2];
     }
 
-    // Native macOS 26 badges & active tinting
-    if (@available(macOS 26.0, *)) {
-        if (self.pdfsItem) {
-            self.pdfsItem.badge = self.pdfCount > 0 ? [NSItemBadge badgeWithCount:self.pdfCount] : nil;
-            BOOL pdfActive = [self.activeView isEqualToString:@"pdfs"];
-            self.pdfsItem.style = pdfActive ? NSToolbarItemStyleProminent : NSToolbarItemStylePlain;
+    // Native macOS 26 badges & active tinting (resolved at runtime for cross-SDK builds)
+    Class badgeCls = NSClassFromString(@"NSItemBadge");
+    if (self.pdfsItem) {
+        if (badgeCls && [badgeCls respondsToSelector:@selector(badgeWithCount:)]) {
+            id badge = self.pdfCount > 0
+                ? ((id (*)(Class, SEL, NSInteger))objc_msgSend)(badgeCls, @selector(badgeWithCount:), self.pdfCount)
+                : nil;
+            LexSetObjectProp(self.pdfsItem, @selector(setBadge:), badge);
         }
-        if (self.magicWandItem) {
-            self.magicWandItem.style = self.magicOpen ? NSToolbarItemStyleProminent : NSToolbarItemStylePlain;
-        }
+        BOOL pdfActive = [self.activeView isEqualToString:@"pdfs"];
+        LexSetIntegerProp(self.pdfsItem, @selector(setStyle:), pdfActive ? 1 : 0);
+    }
+    if (self.magicWandItem) {
+        LexSetIntegerProp(self.magicWandItem, @selector(setStyle:), self.magicOpen ? 1 : 0);
     }
 }
 
@@ -937,29 +956,30 @@ static NSToolbarItemIdentifier const kToolbarInspectorId = @"LexCiteToolbarInspe
     self.vibrancyView.state = NSVisualEffectStateFollowsWindowActiveState;
     self.window.contentView = self.vibrancyView;
 
-    // Layer 2: Genuine macOS 26/27 Clear Liquid Glass Sidebar Panel (matching native iOS/macOS 26 top bar!)
-    if (@available(macOS 26.0, *)) {
-        NSGlassEffectView *glass = [[NSGlassEffectView alloc] initWithFrame:NSMakeRect(8, 8, 212, self.vibrancyView.bounds.size.height - 16)];
-        glass.style = NSGlassEffectViewStyleClear;
-        glass.cornerRadius = 22.0;
+    // Layer 2: Genuine macOS 26/27 Clear Liquid Glass Sidebar Panel (runtime-resolved so it compiles on macOS 14/15/26 SDKs)
+    Class glassCls = NSClassFromString(@"NSGlassEffectView");
+    if (glassCls) {
+        NSView *glass = [[glassCls alloc] initWithFrame:NSMakeRect(8, 8, 212, self.vibrancyView.bounds.size.height - 16)];
+        LexSetIntegerProp(glass, @selector(setStyle:), 1); // NSGlassEffectViewStyleClear
+        LexSetFloatProp(glass, @selector(setCornerRadius:), 22.0);
 
         NSView *inner = [[NSView alloc] initWithFrame:glass.bounds];
         inner.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         inner.clipsToBounds = YES;
 
         // Genuine sliding Liquid Glass pill behind the active sidebar item (just like the native top bar!)
-        NSGlassEffectView *pill = [[NSGlassEffectView alloc] initWithFrame:NSMakeRect(6, 0, 196, 32)];
-        pill.style = NSGlassEffectViewStyleRegular;
-        pill.cornerRadius = 16.0;
+        NSView *pill = [[glassCls alloc] initWithFrame:NSMakeRect(6, 0, 196, 32)];
+        LexSetIntegerProp(pill, @selector(setStyle:), 0); // NSGlassEffectViewStyleRegular
+        LexSetFloatProp(pill, @selector(setCornerRadius:), 16.0);
         pill.hidden = YES;
         pill.alphaValue = 0.0;
         NSView *pillInner = [[NSView alloc] initWithFrame:pill.bounds];
         pillInner.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-        pill.contentView = pillInner;
+        LexSetObjectProp(pill, @selector(setContentView:), pillInner);
         [inner addSubview:pill];
         self.sidebarPillGlassView = pill;
 
-        glass.contentView = inner;
+        LexSetObjectProp(glass, @selector(setContentView:), inner);
         self.sidebarGlassView = glass;
     } else {
         NSVisualEffectView *fallback = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(8, 8, 212, self.vibrancyView.bounds.size.height - 16)];

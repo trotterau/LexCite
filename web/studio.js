@@ -390,7 +390,7 @@ async function init() {
 
 /* ---------------- About, Error Reporting & GitHub Releases Auto-Update ---------------- */
 const appMeta = {
-  version: '1.0.1',
+  version: '1.0.2',
   author: 'trotterau',
   githubRepo: 'trotterau/lexcite',
   platform: navigator.platform || 'unknown',
@@ -505,11 +505,40 @@ function buildDiagnosticsMarkdown() {
   return lines.join('\n');
 }
 
+function buildSelectedCitationMarkdown() {
+  const src = state.sources.find((s) => s.id === state.selectedId);
+  if (!src) return '';
+  const typeDef = SOURCE_TYPES[src.type];
+  const preview = renderSourcePreview(src, {
+    pinpoint: $('previewPinpoint')?.value?.trim() || '',
+    judge: $('previewJudge')?.value?.trim() || ''
+  });
+  const payload = {
+    type: src.type,
+    rule: typeDef?.rule || '',
+    fields: src.fields || {},
+    creators: src.creators || []
+  };
+  return [
+    '### Selected Citation (user opted in — personal notes excluded)',
+    `- **Source Type:** \`${src.type}\`${typeDef?.rule ? ` (AGLC4 ${typeDef.rule})` : ''}`,
+    `- **Rendered Footnote:** ${preview.first.text || '_(empty)_'}`,
+    `- **Rendered Bibliography:** ${preview.bib.text || '_(empty)_'}`,
+    '```json',
+    JSON.stringify(payload, null, 2).slice(0, 1400),
+    '```'
+  ].join('\n');
+}
+
 function buildBugReportUrl() {
+  const includeCitation = Boolean($('chkIncludeCitation')?.checked);
   const latestErr = appMeta.recentErrors[appMeta.recentErrors.length - 1] || '';
-  const title = latestErr
-    ? `Bug (v${appMeta.version}): ${latestErr.replace(/^\[[^\]]+\]\s*/, '').slice(0, 72)}`
-    : `Bug report / Feedback (LexCite v${appMeta.version})`;
+  const src = state.sources.find((s) => s.id === state.selectedId);
+  const title = includeCitation && src
+    ? `AGLC4 / Citation issue (${src.type}, v${appMeta.version})`
+    : (latestErr
+      ? `Bug (v${appMeta.version}): ${latestErr.replace(/^\[[^\]]+\]\s*/, '').slice(0, 72)}`
+      : `Bug report / Feedback (LexCite v${appMeta.version})`);
   const bodyLines = [
     '### What happened?',
     '_(Describe what you clicked, pasted, or expected to see.)_',
@@ -519,10 +548,16 @@ function buildBugReportUrl() {
     '2. ',
     '',
     '### Expected result (include AGLC4 rule # if this is a citation issue)',
-    '',
-    '### Sanitized Diagnostics (no personal citations or notes included)',
-    buildDiagnosticsMarkdown()
+    ''
   ];
+  if (includeCitation) {
+    const citeBlock = buildSelectedCitationMarkdown();
+    if (citeBlock) bodyLines.push(citeBlock, '');
+  }
+  bodyLines.push(
+    '### Sanitized Diagnostics',
+    buildDiagnosticsMarkdown()
+  );
   const params = new URLSearchParams({
     title,
     body: bodyLines.join('\n')
@@ -534,6 +569,20 @@ function openAboutModal(forceUpdateCheck = false) {
   const bd = $('aboutModalBackdrop');
   if (!bd) return;
   if ($('aboutVersion')) $('aboutVersion').textContent = `v${appMeta.version}`;
+  const chk = $('chkIncludeCitation');
+  const lbl = $('chkIncludeCitationLabel');
+  const wrap = chk?.closest('.about-optin');
+  const src = state.sources.find((s) => s.id === state.selectedId);
+  if (chk) {
+    chk.checked = false;
+    chk.disabled = !src;
+  }
+  wrap?.classList.toggle('disabled', !src);
+  if (lbl) {
+    lbl.textContent = src
+      ? `Include selected citation (“${(src.title || src.type).slice(0, 38)}”) — fields & output, never notes`
+      : 'Include currently selected citation (select a source in Library first)';
+  }
   bd.classList.remove('hidden');
   if (forceUpdateCheck || !appMeta.lastUpdate) {
     checkForUpdates(forceUpdateCheck, false);
@@ -3310,8 +3359,13 @@ function bindEvents() {
   });
   $('btnCopyDiagnostics')?.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(buildDiagnosticsMarkdown());
-      toast('Copied sanitized diagnostics to clipboard.');
+      const parts = [buildDiagnosticsMarkdown()];
+      if ($('chkIncludeCitation')?.checked) {
+        const citeBlock = buildSelectedCitationMarkdown();
+        if (citeBlock) parts.unshift(citeBlock);
+      }
+      await navigator.clipboard.writeText(parts.join('\n\n'));
+      toast($('chkIncludeCitation')?.checked ? 'Copied diagnostics + selected citation.' : 'Copied sanitized diagnostics to clipboard.');
     } catch {
       toast('Could not copy diagnostics.');
     }
