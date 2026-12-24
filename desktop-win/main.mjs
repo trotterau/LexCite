@@ -17,7 +17,10 @@ let serverHandle = null;
 
 function runWindowsWordInstaller() {
   const scriptPath = path.join(lexciteRoot, 'scripts', 'install-word-win.ps1');
-  spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
+  spawn('cmd.exe', [
+    '/c', 'start', '"LexCite — Microsoft Word Setup"',
+    'powershell.exe', '-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath
+  ], {
     detached: true,
     stdio: 'ignore'
   }).unref();
@@ -105,7 +108,7 @@ function buildMenu() {
         { type: 'separator' },
         {
           label: 'Report a Bug on GitHub…',
-          click: () => shell.openExternal('https://github.com/trotterau/lexcite/issues/new')
+          click: () => shell.openExternal('https://github.com/trotterau/LexCite/issues/new')
         }
       ]
     }

@@ -2,7 +2,7 @@
 
 **LexCite** is a free, source-available (non-commercial), 100% deterministic **Australian Guide to Legal Citation (4th ed)** (AGLC4) reference manager, desktop Studio, and Microsoft Word Add-in — built for law students and legal researchers on **macOS** and **Windows**.
 
-Your library stays **100% local and private** in a single SQLite database (`~/.lexcite/lexcite.sqlite`).
+Your library stays **100% local and private** in a single SQLite database (`~/.lexcite/lexcite.sqlite` on macOS, or `%USERPROFILE%\.lexcite\lexcite.sqlite` on Windows).
 
 ## Features
 
@@ -18,18 +18,29 @@ Your library stays **100% local and private** in a single SQLite database (`~/.l
 
 ## Download & Install
 
-Go to [**Releases**](https://github.com/trotterau/lexcite/releases/latest) and download the package for your computer:
+Go to [**Releases**](https://github.com/trotterau/LexCite/releases/latest) and download the package for your computer:
 
-### macOS (`LexCite-macOS.zip`)
-1. Download and unzip `LexCite-macOS.zip`.
-2. Drag **`LexCite.app`** into your **Applications** folder (Node.js is bundled inside — no separate setup needed).
-3. First launch: because the app is community-built and unsigned by an Apple Developer certificate, if macOS warns that it cannot be verified, open **System Settings → Privacy & Security** and click **Open Anyway** (or run `xattr -cr /Applications/LexCite.app` in Terminal).
-4. **Optional — Microsoft Word Add-in:** Keep LexCite open and double-click **`Install for Microsoft Word.command`**, then open Microsoft Word → **Home → Add-ins → Developer Add-ins → LexCite AGLC4**.
+### macOS (`LexCite-macOS-*-universal.zip` — Apple Silicon & Intel, macOS 13+)
+1. Download and unzip **`LexCite-macOS-*-universal.zip`**.
+2. **Drag `LexCite.app` into your `Applications` folder first** (launching directly from Downloads triggers macOS App Translocation). Node.js is bundled inside — no separate setup needed.
+3. **First launch (macOS Gatekeeper):** Because LexCite is community-built and unsigned by a paid Apple Developer certificate, macOS will block the first launch:
+   - Try opening **`LexCite.app`** once and click **Done** on the warning.
+   - Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+   - *(Optional Terminal shortcut: `xattr -cr /Applications/LexCite.app`)*
+4. **Optional — Microsoft Word Add-in:**
+   - Try opening **`Install for Microsoft Word.command`** (if macOS blocks it, allow it via **System Settings → Privacy & Security → Open Anyway** just like above).
+   - It trusts the local HTTPS certificate, installs LexCite into Word's add-ins folder, and opens LexCite.
+   - Open Microsoft Word → **Home → Add-ins → Developer Add-ins → LexCite AGLC4**.
 
-### Windows (`LexCite-Windows-Setup.exe`)
-1. Download and run **`LexCite-Windows-Setup.exe`** (complete standalone Windows app with Node.js bundled inside and automatic updates from GitHub Releases).
-2. If Windows SmartScreen asks for confirmation on an unsigned installer, click **More info → Run anyway**.
-3. **Optional — Microsoft Word Add-in:** Open LexCite, then inside the **Word** tab click **Install Word Add-in** (or run `Install for Microsoft Word.bat` from the release zip). Then open Microsoft Word → **Home → Add-ins → Shared Folder → LexCite AGLC4**.
+### Windows (`LexCite-Windows-Setup-*.exe` — Windows 10/11 64-bit)
+1. Download and run **`LexCite-Windows-Setup-*.exe`** (complete standalone Windows app with Node.js bundled inside and automatic updates from GitHub Releases).
+2. **Windows SmartScreen:** Because the installer is unsigned, Windows Defender SmartScreen may display *"Windows protected your PC"* — click **More info → Run anyway**.
+3. **Optional — Microsoft Word Add-in (Windows):**
+   - Open **LexCite**, go to the **Word** tab, and click **Install Microsoft Word Add-in** (or use **File → Install Microsoft Word Add-in…**).
+   - Windows will show a **Security Warning** asking whether to install a local root certificate for `localhost` — click **Yes** so Microsoft Word trusts LexCite's local sidebar.
+   - Close and reopen **LexCite** once so its local HTTPS server loads the new certificate.
+   - Open Microsoft Word → **Home → Add-ins → More Add-ins → Developer Add-ins → LexCite AGLC4**.
+   - *(Note: Windows Word sideloading is newly added; if your Microsoft 365 build behaves differently, please click **Report Bug** inside LexCite to let us know!)*
 
 ---
 
@@ -38,8 +49,8 @@ Go to [**Releases**](https://github.com/trotterau/lexcite/releases/latest) and d
 Requires **Node.js `>= 22.5.0`** (zero npm dependencies for the core app):
 
 ```bash
-git clone https://github.com/trotterau/lexcite.git
-cd lexcite
+git clone https://github.com/trotterau/LexCite.git
+cd LexCite
 npm start
 ```
 
@@ -55,8 +66,8 @@ npm run audit:aglc4
 
 ## Updates & Support
 
-- **Automatic Updates:** LexCite checks [GitHub Releases](https://github.com/trotterau/lexcite/releases) automatically and notifies you when a new version is available (Windows updates install automatically via `electron-updater`; macOS links directly to the latest release). Your database at `~/.lexcite/lexcite.sqlite` is never overwritten.
-- **Report a Bug / Request a Feature:** Click **LexCite · trotterau** at the bottom of the sidebar → **Report Bug / Send Error**, or open an issue at [github.com/trotterau/LexCite/issues](https://github.com/trotterau/LexCite/issues).
+- **Automatic Updates:** LexCite checks [GitHub Releases](https://github.com/trotterau/LexCite/releases) automatically and notifies you when a new version is available (Windows updates install automatically via `electron-updater`; macOS links directly to the latest release). Your database (`~/.lexcite/lexcite.sqlite` / `%USERPROFILE%\.lexcite\lexcite.sqlite`) is never overwritten.
+- **Report a Bug / Request a Feature:** Click **LexCite · trotterau** at the bottom of the sidebar → **Report Bug / Send Error** (with an optional checkbox to include the currently selected citation), or open an issue at [github.com/trotterau/LexCite/issues](https://github.com/trotterau/LexCite/issues).
 
 ---
 

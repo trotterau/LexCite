@@ -5,9 +5,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { execFileSync } from 'node:child_process';
+import https from 'node:https';
 import { lookupInput } from '../server/lookup.mjs';
 import { LexCiteDB } from '../server/db.mjs';
 import { startServer } from '../server/server.mjs';
+import { getHttpsServerOptions } from '../server/certs.mjs';
 import { exportToBibTeX, exportToRIS, exportToCslJson } from '../engine/export.mjs';
 
 function mockFetch(routes) {
@@ -212,6 +215,61 @@ test('Server port fallback automatically selects next free port when primary por
     srv?.httpServer?.close();
     srv?.db?.close();
     blocker.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('HTTPS server boots cleanly with Windows-style PFX certificate + passphrase', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lexcite-pfx-test-'));
+  const certDir = path.join(tmpDir, 'certs');
+  fs.mkdirSync(certDir, { recursive: true });
+  const keyPath = path.join(certDir, 'tmp.key');
+  const crtPath = path.join(certDir, 'tmp.crt');
+  const pfxPath = path.join(certDir, 'localhost.pfx');
+  const pass = 'lexcite-local';
+
+  try {
+    try {
+      execFileSync('openssl', [
+        'req', '-x509', '-nodes', '-days', '1',
+        '-newkey', 'rsa:2048',
+        '-keyout', keyPath, '-out', crtPath,
+        '-subj', '/CN=localhost'
+      ], { stdio: 'ignore' });
+      execFileSync('openssl', [
+        'pkcs12', '-export',
+        '-inkey', keyPath, '-in', crtPath,
+        '-out', pfxPath,
+        '-passout', `pass:${pass}`
+      ], { stdio: 'ignore' });
+    } catch {
+      t.skip('openssl unavailable in test environment');
+      return;
+    }
+
+    const opts = getHttpsServerOptions({ pfx: fs.readFileSync(pfxPath), passphrase: pass });
+    assert.ok(Buffer.isBuffer(opts.pfx));
+    assert.equal(opts.passphrase, pass);
+
+    const server = https.createServer(opts, (req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      const { port } = server.address();
+      const body = await new Promise((resolve, reject) => {
+        https.get({ host: '127.0.0.1', port, path: '/', rejectUnauthorized: false }, (res) => {
+          let buf = '';
+          res.on('data', (c) => { buf += c; });
+          res.on('end', () => resolve(buf));
+        }).on('error', reject);
+      });
+      assert.deepEqual(JSON.parse(body), { ok: true });
+    } finally {
+      server.close();
+    }
+  } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

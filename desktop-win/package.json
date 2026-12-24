@@ -1,6 +1,6 @@
 {
   "name": "lexcite-windows",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "LexCite — Standalone Windows Desktop App (Electron + Auto-Updater)",
   "author": "trotterau",
   "license": "SEE LICENSE IN LICENSE",
@@ -62,7 +62,7 @@
       {
         "provider": "github",
         "owner": "trotterau",
-        "repo": "lexcite"
+        "repo": "LexCite"
       }
     ]
   }

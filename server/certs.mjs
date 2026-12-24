@@ -3,14 +3,16 @@
  *
  * Resolution order:
  *  1. Official Microsoft `office-addin-dev-certs` (~/.office-addin-dev-certs/localhost.{crt,key})
- *  2. Local LexCite self-signed SAN cert (~/.lexcite/certs/localhost.{crt,key}), auto-generated via openssl
- *     (on Windows, also checks Git for Windows' bundled openssl.exe; if unavailable, HTTP Studio still runs cleanly)
+ *  2. Local LexCite PFX certificate (~/.lexcite/certs/localhost.pfx) — generated natively by Windows PowerShell 5.1
+ *  3. Local LexCite PEM self-signed SAN cert (~/.lexcite/certs/localhost.{crt,key}) — generated via openssl
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
+
+export const DEFAULT_PFX_PASSPHRASE = 'lexcite-local';
 
 function findOpenSslBinary() {
   if (process.platform !== 'win32') return 'openssl';
@@ -33,6 +35,14 @@ function findOpenSslBinary() {
   return null;
 }
 
+export function getHttpsServerOptions(certInfo) {
+  if (!certInfo) return null;
+  if (certInfo.pfx) {
+    return { pfx: certInfo.pfx, passphrase: certInfo.passphrase ?? DEFAULT_PFX_PASSPHRASE };
+  }
+  return { cert: certInfo.cert, key: certInfo.key };
+}
+
 export function resolveHttpsCerts(dataDir) {
   // 1. Prefer Microsoft's official office-addin-dev-certs (trusted by macOS Keychain / Windows Cert Store)
   const officeDir = path.join(os.homedir(), '.office-addin-dev-certs');
@@ -47,8 +57,23 @@ export function resolveHttpsCerts(dataDir) {
     };
   }
 
-  // 2. Local fallback certificate generated with openssl (includes SAN DNS:localhost, IP:127.0.0.1)
+  // 2. Local PFX certificate (generated natively by Windows PowerShell 5.1 without OpenSSL or Node/npm)
   const certDir = path.join(dataDir, 'certs');
+  const pfxPath = path.join(certDir, 'localhost.pfx');
+  const pfxPassPath = path.join(certDir, 'localhost.pfx.pass');
+  if (fs.existsSync(pfxPath)) {
+    const passphrase = fs.existsSync(pfxPassPath)
+      ? fs.readFileSync(pfxPassPath, 'utf8').trim()
+      : DEFAULT_PFX_PASSPHRASE;
+    return {
+      pfx: fs.readFileSync(pfxPath),
+      passphrase,
+      source: 'lexcite-local-pfx',
+      certPath: pfxPath
+    };
+  }
+
+  // 3. Local PEM fallback certificate generated with openssl (includes SAN DNS:localhost, IP:127.0.0.1)
   const certPath = path.join(certDir, 'localhost.crt');
   const keyPath = path.join(certDir, 'localhost.key');
 
@@ -56,7 +81,7 @@ export function resolveHttpsCerts(dataDir) {
     const opensslBin = findOpenSslBinary();
     if (!opensslBin) {
       throw new Error(
-        'No local HTTPS certificate found yet. Run "Install for Microsoft Word" to install a trusted localhost certificate for Word.'
+        'No local HTTPS certificate found yet. Open the Word tab and click "Install Microsoft Word Add-in" to create and trust a local certificate.'
       );
     }
     fs.mkdirSync(certDir, { recursive: true });

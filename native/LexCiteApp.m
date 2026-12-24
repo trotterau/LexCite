@@ -864,6 +864,15 @@ static NSToolbarItemIdentifier const kToolbarInspectorId = @"LexCiteToolbarInspe
     NSDictionary *payload = (NSDictionary *)message.body;
     NSString *type = [payload[@"type"] isKindOfClass:[NSString class]] ? payload[@"type"] : @"";
 
+    if ([type isEqualToString:@"openExternal"]) {
+        NSString *urlStr = [payload[@"url"] isKindOfClass:[NSString class]] ? payload[@"url"] : nil;
+        NSURL *u = urlStr.length > 0 ? [NSURL URLWithString:urlStr] : nil;
+        if (u && ([u.scheme isEqualToString:@"https"] || [u.scheme isEqualToString:@"http"])) {
+            [[NSWorkspace sharedWorkspace] openURL:u];
+        }
+        return;
+    }
+
     if ([type isEqualToString:@"sidebar"] || [type isEqualToString:@"layout"]) {
         BOOL vis = [payload[@"visible"] boolValue];
         CGFloat w = [payload[@"width"] doubleValue];
@@ -965,7 +974,9 @@ static NSToolbarItemIdentifier const kToolbarInspectorId = @"LexCiteToolbarInspe
 
         NSView *inner = [[NSView alloc] initWithFrame:glass.bounds];
         inner.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-        inner.clipsToBounds = YES;
+        if (@available(macOS 14.0, *)) {
+            inner.clipsToBounds = YES;
+        }
 
         // Genuine sliding Liquid Glass pill behind the active sidebar item (just like the native top bar!)
         NSView *pill = [[glassCls alloc] initWithFrame:NSMakeRect(6, 0, 196, 32)];

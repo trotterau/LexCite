@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 import { LexCiteDB, defaultDataDir } from './db.mjs';
 import { lookupInput } from './lookup.mjs';
-import { resolveHttpsCerts } from './certs.mjs';
+import { resolveHttpsCerts, getHttpsServerOptions } from './certs.mjs';
 import { extractPdfData, identifyFromPdf } from './pdf.mjs';
 import { SOURCE_TYPES, SOURCE_GROUPS, BIBLIOGRAPHY_SECTIONS } from '../engine/schema.mjs';
 import { renderSourcePreview } from '../engine/formatter.mjs';
@@ -31,7 +31,7 @@ const PKG = (() => {
   catch { return { version: '1.0.0' }; }
 })();
 export const APP_VERSION = PKG.version || '1.0.0';
-export const GITHUB_REPO = 'trotterau/lexcite';
+export const GITHUB_REPO = 'trotterau/LexCite';
 
 function compareSemver(a, b) {
   const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -206,7 +206,8 @@ export function createRequestHandler(db, runtimeInfo = {}) {
       /* ---------------- API ROUTES ---------------- */
       if (p === '/api/health' && req.method === 'GET') {
         const wordManifestInstalled = fs.existsSync(wefManifestPath());
-        const officeCertInstalled = fs.existsSync(path.join(os.homedir(), '.office-addin-dev-certs', 'localhost.crt'));
+        const officeCertInstalled = fs.existsSync(path.join(os.homedir(), '.office-addin-dev-certs', 'localhost.crt'))
+          || fs.existsSync(path.join(defaultDataDir(), 'certs', 'localhost.pfx'));
         return sendJson(res, 200, {
           ok: true,
           app: 'LexCite',
@@ -238,13 +239,10 @@ export function createRequestHandler(db, runtimeInfo = {}) {
           const renderedManifest = rawManifest.replace(/https:\/\/localhost:38443/g, `https://localhost:${activeHttps}`);
           fs.writeFileSync(dst, renderedManifest, 'utf8');
           if (process.platform === 'win32') {
-            const catalogDir = path.dirname(dst);
-            const guid = '{8A4C9F12-7E3B-4D61-9B5A-20261E4C17E0}';
-            const regKey = `HKCU\\Software\\Microsoft\\Office\\16.0\\WEF\\TrustedCatalogs\\${guid}`;
+            const addinId = '8a4c9f12-7e3b-4d61-9b5a-20261e4c17e0';
+            const devKey = 'HKCU\\Software\\Microsoft\\Office\\16.0\\WEF\\Developer';
             try {
-              execFileSync('reg', ['add', regKey, '/v', 'Id', '/t', 'REG_SZ', '/d', guid, '/f'], { stdio: 'ignore' });
-              execFileSync('reg', ['add', regKey, '/v', 'Url', '/t', 'REG_SZ', '/d', catalogDir, '/f'], { stdio: 'ignore' });
-              execFileSync('reg', ['add', regKey, '/v', 'Flags', '/t', 'REG_DWORD', '/d', '1', '/f'], { stdio: 'ignore' });
+              execFileSync('reg', ['add', devKey, '/v', addinId, '/t', 'REG_SZ', '/d', dst, '/f'], { stdio: 'ignore' });
             } catch { /* fallback to installer script */ }
           }
           return sendJson(res, 200, { installed: true, path: dst, httpsPort: activeHttps, platform: process.platform }, origin);
@@ -625,7 +623,7 @@ export async function startServer({
     try {
       certInfo = resolveHttpsCerts(dataDir);
       runtimeInfo.certSource = certInfo.source;
-      httpsServer = https.createServer({ cert: certInfo.cert, key: certInfo.key }, null);
+      httpsServer = https.createServer(getHttpsServerOptions(certInfo), null);
     } catch (e) {
       console.warn('[LexCite] HTTPS unavailable:', e.message);
     }

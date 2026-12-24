@@ -507,11 +507,11 @@
         <h4>Setup Steps</h4>
         <ol class="setup-steps">
           <li>
-            <strong>Install into Microsoft Word:</strong> Click below — or run <code>Install for Microsoft Word.command</code> (macOS) / <code>Install for Microsoft Word.bat</code> (Windows) in your LexCite folder to also trust the localhost HTTPS certificate automatically.
-            <div style="margin-top:6px"><button id="btnInstallManifest" class="btn-blue btn-sm">Install Word Manifest Now</button></div>
+            <strong>Install into Microsoft Word:</strong> Click below on Windows (click <strong>Yes</strong> on the localhost certificate prompt, then restart LexCite once), or on macOS run <code>Install for Microsoft Word.command</code> to trust the certificate and register the add-in automatically.
+            <div style="margin-top:6px"><button id="btnInstallManifest" class="btn-blue btn-sm">Install Microsoft Word Add-in</button></div>
           </li>
           <li><strong>Keep LexCite open:</strong> Launch <strong>LexCite</strong> before writing in Word.</li>
-          <li><strong>Open in Word:</strong> <strong>Home</strong> tab → <strong>Add-ins</strong> → <strong>Developer Add-ins</strong> (macOS) or <strong>Shared Folder</strong> (Windows) → <strong>LexCite AGLC4</strong>.</li>
+          <li><strong>Open in Word:</strong> <strong>Home</strong> tab → <strong>Add-ins</strong> → <strong>Developer Add-ins</strong> → <strong>LexCite AGLC4</strong>.</li>
         </ol>
         <p class="muted-sm" style="margin-top:10px">Database file: <code id="wordDbPath">~/.lexcite/lexcite.sqlite</code></p>
       </div>
@@ -545,7 +545,7 @@
         <div id="aboutUpdateStatus" class="about-update-status">Ready to check for updates.</div>
         <div class="about-update-actions">
           <button type="button" id="btnCheckUpdates" class="btn-subtle btn-xs">Check for Updates</button>
-          <a id="btnDownloadUpdate" href="https://github.com/trotterau/lexcite/releases/latest" target="_blank" rel="noopener" class="btn-blue btn-xs hidden">Download Update ↗</a>
+          <a id="btnDownloadUpdate" href="https://github.com/trotterau/LexCite/releases/latest" target="_blank" rel="noopener" class="btn-blue btn-xs hidden">Download Update ↗</a>
         </div>
       </div>
 
@@ -557,7 +557,7 @@
       <div class="about-links">
         <button type="button" id="btnReportBug" class="btn-subtle btn-sm">Report Bug / Send Error ↗</button>
         <button type="button" id="btnCopyDiagnostics" class="btn-subtle btn-sm">Copy Diagnostics</button>
-        <a href="https://github.com/trotterau/lexcite" target="_blank" rel="noopener" class="btn-subtle btn-sm">GitHub ↗</a>
+        <a href="https://github.com/trotterau/LexCite" target="_blank" rel="noopener" class="btn-subtle btn-sm">GitHub ↗</a>
       </div>
       <p class="about-hint">By default, reports include only environment, Word setup status, source type, and sanitized errors — tick the box above only if you want to share the selected citation.</p>
 

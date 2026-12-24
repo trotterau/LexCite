@@ -390,9 +390,9 @@ async function init() {
 
 /* ---------------- About, Error Reporting & GitHub Releases Auto-Update ---------------- */
 const appMeta = {
-  version: '1.0.3',
+  version: '1.0.4',
   author: 'trotterau',
-  githubRepo: 'trotterau/lexcite',
+  githubRepo: 'trotterau/LexCite',
   platform: navigator.platform || 'unknown',
   health: null,
   recentErrors: [],
@@ -505,10 +505,28 @@ function buildDiagnosticsMarkdown() {
   return lines.join('\n');
 }
 
+function openExternalUrl(url) {
+  if (!url) return;
+  if (window.webkit?.messageHandlers?.lexciteBridge) {
+    postNative({ type: 'openExternal', url });
+    return;
+  }
+  const win = window.open(url, '_blank', 'noopener');
+  if (!win) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+}
+
 function buildSelectedCitationMarkdown() {
   const src = state.sources.find((s) => s.id === state.selectedId);
   if (!src) return '';
-  const typeDef = SOURCE_TYPES[src.type];
+  const typeDef = TYPE_BY_ID[src.type];
   const preview = renderSourcePreview(src, {
     pinpoint: $('previewPinpoint')?.value?.trim() || '',
     judge: $('previewJudge')?.value?.trim() || ''
@@ -522,8 +540,8 @@ function buildSelectedCitationMarkdown() {
   return [
     '### Selected Citation (user opted in — personal notes excluded)',
     `- **Source Type:** \`${src.type}\`${typeDef?.rule ? ` (AGLC4 ${typeDef.rule})` : ''}`,
-    `- **Rendered Footnote:** ${preview.first.text || '_(empty)_'}`,
-    `- **Rendered Bibliography:** ${preview.bib.text || '_(empty)_'}`,
+    `- **Rendered Footnote:** ${preview?.first?.text || '_(empty)_'}`,
+    `- **Rendered Bibliography:** ${preview?.bibliography?.text || '_(empty)_'}`,
     '```json',
     JSON.stringify(payload, null, 2).slice(0, 1400),
     '```'
@@ -3319,6 +3337,12 @@ function bindEvents() {
 
   $('btnRefreshWordStatus').onclick = () => renderWordSetupView();
   $('btnInstallManifest').onclick = async () => {
+    if (window.lexciteDesktop?.installWord) {
+      window.lexciteDesktop.installWord();
+      toast('Opening Windows Word setup — click Yes on the certificate prompt, then restart LexCite once.');
+      setTimeout(() => renderWordSetupView(), 3000);
+      return;
+    }
     try {
       await api('/api/word/install-manifest', { method: 'POST' });
       toast('Installed into Microsoft Word! Open Word → Home → Add-ins → Developer Add-ins.');
@@ -3355,7 +3379,12 @@ function bindEvents() {
     checkForUpdates(true, false);
   });
   $('btnReportBug')?.addEventListener('click', () => {
-    window.open(buildBugReportUrl(), '_blank', 'noopener');
+    try {
+      openExternalUrl(buildBugReportUrl());
+    } catch (err) {
+      recordDiagError('Bug Report', err?.message || String(err));
+      toast('Could not prepare bug report: ' + (err?.message || err));
+    }
   });
   $('btnCopyDiagnostics')?.addEventListener('click', async () => {
     try {

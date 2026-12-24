@@ -22,7 +22,7 @@ jobs:
       - run: npm run audit:aglc4
 
   build-macos:
-    name: Build macOS App (Apple Silicon + Bundled Node)
+    name: Build Universal macOS App (Apple Silicon + Intel, macOS 13+)
     needs: test
     runs-on: macos-latest
     steps:
@@ -32,42 +32,53 @@ jobs:
         id: meta
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - name: Compile native LexCite.app & bundle Node 22 LTS
+      - name: Compile Universal LexCite.app & bundle Universal Node 22 LTS
         run: |
           VERSION="${{ steps.meta.outputs.version }}"
           APP="dist/LexCite-macOS/LexCite.app"
-          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/lexcite" "$APP/Contents/Resources/node"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/lexcite" "$APP/Contents/Resources/node/bin" /tmp/lexcite-build
 
-          clang -fobjc-arc -O2 -arch arm64 \
+          # Compile arm64 + x86_64 with macOS 13.0 minimum deployment target and fuse into Universal binary
+          clang -fobjc-arc -O2 -arch arm64 -mmacosx-version-min=13.0 \
             -framework Cocoa -framework WebKit -framework QuartzCore \
-            native/LexCiteApp.m -o "$APP/Contents/MacOS/LexCite"
+            native/LexCiteApp.m -o /tmp/lexcite-build/LexCite-arm64
+          clang -fobjc-arc -O2 -arch x86_64 -mmacosx-version-min=13.0 \
+            -framework Cocoa -framework WebKit -framework QuartzCore \
+            native/LexCiteApp.m -o /tmp/lexcite-build/LexCite-x86_64
+          lipo -create /tmp/lexcite-build/LexCite-arm64 /tmp/lexcite-build/LexCite-x86_64 \
+            -output "$APP/Contents/MacOS/LexCite"
 
           cp native/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
           sed -E "s/<string>[0-9]+\.[0-9]+\.[0-9]+<\/string>/<string>${VERSION}<\/string>/g" native/Info.plist > "$APP/Contents/Info.plist"
 
-          # Bundle LexCite app code inside LexCite.app (single drag-to-Applications bundle!)
+          # Bundle LexCite app code inside LexCite.app (single drag-to-Applications bundle)
           cp -R engine server web word-addin scripts package.json "$APP/Contents/Resources/lexcite/"
 
-          # Bundle standalone Node.js 22 LTS (arm64) so Mac users need ZERO separate installs
+          # Bundle Universal Node.js 22 LTS (arm64 + x64) so Apple Silicon AND Intel Macs need zero installs
           NODE_VER="v22.14.0"
-          curl -fsSL "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-darwin-arm64.tar.gz" -o node-darwin.tar.gz
-          tar -xzf node-darwin.tar.gz --strip-components=1 -C "$APP/Contents/Resources/node" "node-${NODE_VER}-darwin-arm64/bin/node"
+          curl -fsSL "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-darwin-arm64.tar.gz" -o /tmp/lexcite-build/node-arm64.tar.gz
+          curl -fsSL "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-darwin-x64.tar.gz" -o /tmp/lexcite-build/node-x64.tar.gz
+          tar -xzf /tmp/lexcite-build/node-arm64.tar.gz -C /tmp/lexcite-build "node-${NODE_VER}-darwin-arm64/bin/node"
+          tar -xzf /tmp/lexcite-build/node-x64.tar.gz -C /tmp/lexcite-build "node-${NODE_VER}-darwin-x64/bin/node"
+          lipo -create \
+            "/tmp/lexcite-build/node-${NODE_VER}-darwin-arm64/bin/node" \
+            "/tmp/lexcite-build/node-${NODE_VER}-darwin-x64/bin/node" \
+            -output "$APP/Contents/Resources/node/bin/node"
           chmod +x "$APP/Contents/Resources/node/bin/node"
-          rm -f node-darwin.tar.gz
+          rm -rf /tmp/lexcite-build
 
-          # Include one-click Word installers next to LexCite.app
+          # Include one-click Word installers right next to LexCite.app
           cp "Install for Microsoft Word.command" "Uninstall Microsoft Word Add-in.command" "dist/LexCite-macOS/"
           chmod +x "dist/LexCite-macOS/Install for Microsoft Word.command" "dist/LexCite-macOS/Uninstall Microsoft Word Add-in.command"
 
           codesign --force --deep --sign - "$APP"
-          (cd dist/LexCite-macOS && ditto -c -k --sequesterRsrc --keepParent . "../LexCite-macOS-${VERSION}-arm64.zip")
+          (cd dist/LexCite-macOS && ditto -c -k --sequesterRsrc . "../LexCite-macOS-${VERSION}-universal.zip")
 
-      - name: Upload macOS release asset
+      - name: Upload Universal macOS release asset
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/LexCite-macOS-*.zip
-          generate_release_notes: true
+          files: dist/LexCite-macOS-*-universal.zip
 
   build-windows:
     name: Build Windows Installer (.exe + Auto-Updater)
@@ -91,14 +102,19 @@ jobs:
         working-directory: desktop-win
         run: npm install
 
-      - name: Build Windows Setup .exe (and publish to Release on tag)
+      - name: Build Windows Setup .exe (without creating draft release)
         working-directory: desktop-win
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win --config.generateUpdatesFilesForAllChannels=true --publish never
+
+      - name: Verify Windows artifacts
         shell: pwsh
-        run: |
-          if ("${{ github.ref }}".StartsWith("refs/tags/v")) {
-            npx electron-builder --win --publish always
-          } else {
-            npx electron-builder --win --publish never
-          }
+        run: Get-ChildItem desktop-win/dist
+
+      - name: Upload Windows installer & auto-updater metadata to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            desktop-win/dist/LexCite-Windows-Setup-*.exe
+            desktop-win/dist/LexCite-Windows-Setup-*.exe.blockmap
+            desktop-win/dist/latest.yml
