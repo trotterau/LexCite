@@ -3337,6 +3337,11 @@ function bindEvents() {
 
   $('btnRefreshWordStatus').onclick = () => renderWordSetupView();
   $('btnInstallManifest').onclick = async () => {
+    if (window.webkit?.messageHandlers?.lexciteBridge) {
+      postNative({ type: 'installWord' });
+      toast('Opening macOS Word setup in Terminal — approve Touch ID & Allow, then reopen LexCite once.');
+      return;
+    }
     if (window.lexciteDesktop?.installWord) {
       window.lexciteDesktop.installWord();
       toast('Opening Windows Word setup — click Yes on the certificate prompt, then restart LexCite once.');

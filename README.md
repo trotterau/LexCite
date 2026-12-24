@@ -28,9 +28,9 @@ Go to [**Releases**](https://github.com/trotterau/LexCite/releases/latest) and d
    - Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
    - *(Optional Terminal shortcut: `xattr -cr /Applications/LexCite.app`)*
 4. **Optional — Microsoft Word Add-in:**
-   - Try opening **`Install for Microsoft Word.command`** (if macOS blocks it, allow it via **System Settings → Privacy & Security → Open Anyway** just like above).
-   - It trusts the local HTTPS certificate, installs LexCite into Word's add-ins folder, and opens LexCite.
-   - Open Microsoft Word → **Home → Add-ins → Developer Add-ins → LexCite AGLC4**.
+   - Open **LexCite**, go to the **Word** tab, and click **Install Microsoft Word Add-in** (or use **File → Install Microsoft Word Add-in…**).
+   - Terminal will open automatically to trust the local HTTPS certificate (enter your Mac password / Touch ID) and install the manifest (click **Allow** if macOS asks to access Word's folder).
+   - Close and reopen **LexCite** once, then open Microsoft Word → **Home → Add-ins → Developer Add-ins → LexCite AGLC4**.
 
 ### Windows (`LexCite-Windows-Setup-*.exe` — Windows 10/11 64-bit)
 1. Download and run **`LexCite-Windows-Setup-*.exe`** (complete standalone Windows app with Node.js bundled inside and automatic updates from GitHub Releases).

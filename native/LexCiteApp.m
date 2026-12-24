@@ -282,6 +282,10 @@ static NSToolbarItemIdentifier const kToolbarInspectorId = @"LexCiteToolbarInspe
     NSMenuItem *exportMenuItem = [[NSMenuItem alloc] initWithTitle:@"Export Library" action:nil keyEquivalent:@""];
     exportMenuItem.submenu = [self buildExportSubmenu];
     [fileMenu addItem:exportMenuItem];
+    [fileMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *wordInstallItem = [[NSMenuItem alloc] initWithTitle:@"Install Microsoft Word Add-in…" action:@selector(menuInstallWord:) keyEquivalent:@""];
+    wordInstallItem.target = self;
+    [fileMenu addItem:wordInstallItem];
     [fileItem setSubmenu:fileMenu];
 
     // Edit menu
@@ -773,6 +777,40 @@ static NSToolbarItemIdentifier const kToolbarInspectorId = @"LexCiteToolbarInspe
     [self evalBridge:@"openAbout(true)"];
 }
 
+- (void)launchMacWordInstaller {
+    NSString *scriptPath = [[self resolveAppRoot] stringByAppendingPathComponent:@"scripts/install-word-mac.sh"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    if (![fm fileExistsAtPath:scriptPath]) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = @"Word Installer Not Found";
+        alert.informativeText = @"Could not locate install-word-mac.sh inside LexCite.app.";
+        [alert runModal];
+        return;
+    }
+    NSString *escaped = [scriptPath stringByReplacingOccurrencesOfString:@"'" withString:@"'\\''"];
+    NSString *launcherContent = [NSString stringWithFormat:
+        @"#!/usr/bin/env bash\n"
+        @"clear\n"
+        @"echo \"==========================================================\"\n"
+        @"echo \"   LexCite AGLC4 — Microsoft Word Setup (macOS)\"\n"
+        @"echo \"==========================================================\"\n"
+        @"echo \"\"\n"
+        @"bash '%@'\n"
+        @"echo \"\"\n"
+        @"echo \"Tip: Close and reopen LexCite once so HTTPS picks up the trusted certificate.\"\n"
+        @"read -r -p \"Press Return to close this window...\"\n",
+        escaped];
+    NSString *launcherPath = [NSTemporaryDirectory() stringByAppendingPathComponent:@"LexCite-Word-Setup.command"];
+    [launcherContent writeToFile:launcherPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    [fm setAttributes:@{ NSFilePosixPermissions: @(0755) } ofItemAtPath:launcherPath error:nil];
+    [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:launcherPath]];
+}
+
+- (void)menuInstallWord:(id)sender {
+    (void)sender;
+    [self launchMacWordInstaller];
+}
+
 - (void)toolbarTabChanged:(NSSegmentedControl *)sender {
     NSArray<NSString *> *order = @[@"library", @"essay", @"linter", @"word"];
     NSInteger idx = sender.selectedSegment;
@@ -870,6 +908,11 @@ static NSToolbarItemIdentifier const kToolbarInspectorId = @"LexCiteToolbarInspe
         if (u && ([u.scheme isEqualToString:@"https"] || [u.scheme isEqualToString:@"http"])) {
             [[NSWorkspace sharedWorkspace] openURL:u];
         }
+        return;
+    }
+
+    if ([type isEqualToString:@"installWord"]) {
+        [self launchMacWordInstaller];
         return;
     }
 
