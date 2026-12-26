@@ -21,6 +21,7 @@ const BIB_TAG = 'lexcite-bibliography';
 
 const state = {
   inWord: false,
+  mode: 'library', // 'library' | 'docfns'
   sources: [],
   collections: [],
   selectedId: null,
@@ -29,7 +30,12 @@ const state = {
   density: 'standard',
   dockSize: null,
   dockWidth: null,
-  basketHeight: null
+  basketHeight: null,
+  docFootnotes: [], // [{ index, noteNumber, isLexCite, items, html, text, paraText }]
+  editingFnIndex: null,
+  editingItems: [],
+  deleteConfirmArmed: false,
+  docEditorSize: null
 };
 
 const WIDE_BREAKPOINT = 580;
@@ -225,7 +231,54 @@ function initSplitters() {
     });
   }
 
-  window.addEventListener('resize', () => syncDockLayout());
+  window.addEventListener('resize', () => {
+    syncDockLayout();
+    syncDocFnLayout();
+  });
+
+  // Splitter inside Edit Footnotes view
+  const docSplit = $('splitDocFnEditor');
+  const docEditor = $('docFnEditorPane');
+  const docWs = $('docFnsWorkspace');
+  if (docSplit && docEditor && docWs) {
+    docSplit.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      docSplit.setPointerCapture(e.pointerId);
+      docSplit.classList.add('dragging');
+      const wide = isWideLayout();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startW = docEditor.getBoundingClientRect().width;
+      const startH = docEditor.getBoundingClientRect().height;
+      const onMove = (ev) => {
+        if (wide) {
+          const maxW = Math.max(260, docWs.clientWidth - 200);
+          const nextW = Math.min(Math.max(250, Math.round(startW - (ev.clientX - startX))), maxW);
+          state.dockWidth = nextW;
+          docEditor.style.width = `${nextW}px`;
+        } else {
+          const maxH = Math.max(150, docWs.clientHeight - 105);
+          const nextH = Math.min(Math.max(140, Math.round(startH - (ev.clientY - startY))), maxH);
+          state.docEditorSize = nextH;
+          docEditor.style.height = `${nextH}px`;
+        }
+      };
+      const onUp = (ev) => {
+        docSplit.classList.remove('dragging');
+        try { docSplit.releasePointerCapture(ev.pointerId); } catch {}
+        docSplit.removeEventListener('pointermove', onMove);
+        docSplit.removeEventListener('pointerup', onUp);
+        docSplit.removeEventListener('pointercancel', onUp);
+      };
+      docSplit.addEventListener('pointermove', onMove);
+      docSplit.addEventListener('pointerup', onUp);
+      docSplit.addEventListener('pointercancel', onUp);
+    });
+    docSplit.addEventListener('dblclick', () => {
+      state.docEditorSize = null;
+      syncDocFnLayout();
+    });
+  }
 }
 
 const $ = (id) => document.getElementById(id);
@@ -589,10 +642,594 @@ async function refreshAllFootnotes() {
     }
 
     await context.sync();
+    updateDocFootnotesFromScan(sequence, docResult, refParas);
     setStatus(`Synced ${lexciteTargets.length} AGLC4 footnote(s) (${footnotes.items.length} total).`);
   });
 
   return docResult;
+}
+
+/* ---------------- Edit Existing Footnotes in Word ---------------- */
+
+function updateDocFnBadge() {
+  const badge = $('docFnCount');
+  if (!badge) return;
+  const count = state.docFootnotes.filter((f) => f.isLexCite).length;
+  badge.textContent = String(count);
+  badge.classList.toggle('hidden', count === 0);
+}
+
+function updateDocFootnotesFromScan(sequence, docResult, refParas = []) {
+  state.docFootnotes = sequence.map((seq, idx) => {
+    const isLexCite = !seq.id.startsWith('manual-fn-');
+    const rendered = docResult?.footnotes?.[idx];
+    return {
+      index: idx,
+      noteNumber: idx + 1,
+      isLexCite,
+      items: (seq.items || []).map((it) => ({ ...it, citing: it.citing ? { ...it.citing } : undefined })),
+      html: rendered?.html || '',
+      text: rendered?.text || '',
+      paraText: refParas[idx]?.text || ''
+    };
+  });
+  updateDocFnBadge();
+  if (state.mode === 'docfns') {
+    renderDocFootnotesList();
+  }
+}
+
+function syncDocFnLayout() {
+  const editorPane = $('docFnEditorPane');
+  const split = $('splitDocFnEditor');
+  const ws = $('docFnsWorkspace');
+  const hasEditor = state.editingFnIndex !== null;
+  editorPane?.classList.toggle('hidden', !hasEditor);
+  split?.classList.toggle('hidden', !hasEditor);
+  if (!hasEditor || !editorPane || !ws) return;
+
+  if (isWideLayout()) {
+    editorPane.style.height = '';
+    editorPane.style.width = state.dockWidth ? `${state.dockWidth}px` : '';
+  } else {
+    editorPane.style.width = '';
+    const wsH = ws.clientHeight || window.innerHeight - 115;
+    const maxH = Math.max(160, wsH - 105);
+    const target = state.docEditorSize || Math.round(wsH * 0.62);
+    editorPane.style.height = `${Math.min(Math.max(150, target), maxH)}px`;
+  }
+}
+
+function switchMode(nextMode) {
+  state.mode = nextMode === 'docfns' ? 'docfns' : 'library';
+  $('tabModeLibrary')?.classList.toggle('active', state.mode === 'library');
+  $('tabModeDocFns')?.classList.toggle('active', state.mode === 'docfns');
+  $('tabModeLibrary')?.setAttribute('aria-selected', String(state.mode === 'library'));
+  $('tabModeDocFns')?.setAttribute('aria-selected', String(state.mode === 'docfns'));
+  $('tpWorkspace')?.classList.toggle('hidden', state.mode !== 'library');
+  $('docFnsWorkspace')?.classList.toggle('hidden', state.mode !== 'docfns');
+
+  if (state.mode === 'docfns') {
+    scanDocumentFootnotes({ autoJumpCursor: true }).catch((e) => setStatus(e.message));
+  } else {
+    syncDockLayout();
+  }
+}
+
+async function scanDocumentFootnotes({ autoJumpCursor = false } = {}) {
+  if (!state.inWord) {
+    state.docFootnotes = [];
+    updateDocFnBadge();
+    renderDocFootnotesList();
+    return null;
+  }
+
+  setStatus('Scanning document footnotes…');
+  if (!state.sources.length) await loadLibrary();
+
+  let cursorCcId = null;
+  let scannedSequence = [];
+  let scannedParas = [];
+
+  await window.Word.run(async (context) => {
+    let selCc = null;
+    try {
+      selCc = context.document.getSelection().parentContentControlOrNullObject;
+      selCc.load('isNullObject,id,tag');
+    } catch { selCc = null; }
+
+    const footnotes = context.document.body.footnotes;
+    footnotes.load('items');
+    await context.sync();
+
+    if (selCc && !selCc.isNullObject && selCc.tag && selCc.tag.startsWith(FN_TAG_PREFIX)) {
+      cursorCcId = selCc.id;
+    }
+
+    const controlsByFn = [];
+    const refParas = [];
+    for (const fn of footnotes.items) {
+      const ccs = fn.body.contentControls;
+      ccs.load('items/id,items/tag');
+      controlsByFn.push({ fn, ccs });
+      let para = null;
+      try {
+        para = fn.reference.paragraphs.getFirst();
+        para.load('text');
+      } catch { para = null; }
+      refParas.push(para);
+    }
+    await context.sync();
+    scannedParas = refParas;
+
+    let cursorFnIndex = null;
+    for (let i = 0; i < controlsByFn.length; i++) {
+      const { ccs } = controlsByFn[i];
+      const match = ccs.items.find((cc) => cc.tag && cc.tag.startsWith(FN_TAG_PREFIX));
+      if (match) {
+        if (cursorCcId !== null && match.id === cursorCcId && cursorFnIndex === null) {
+          cursorFnIndex = i;
+        }
+        const payload = decodePayload(match.tag);
+        const items = (payload?.items || []).map((it) => ({ ...it }));
+        scannedSequence.push({ id: `word-fn-${i + 1}`, items });
+      } else {
+        scannedSequence.push({ id: `manual-fn-${i + 1}`, items: [] });
+      }
+    }
+
+    const docResult = formatDocument(scannedSequence, state.sources, { shortTitleOnlyWhenRepeated: true });
+    updateDocFootnotesFromScan(scannedSequence, docResult, scannedParas);
+
+    if (autoJumpCursor && cursorFnIndex !== null) {
+      openDocFnEditor(cursorFnIndex);
+    } else if (state.editingFnIndex !== null) {
+      if (!state.docFootnotes[state.editingFnIndex]?.isLexCite) {
+        closeDocFnEditor();
+      }
+    }
+  });
+
+  const lexCount = state.docFootnotes.filter((f) => f.isLexCite).length;
+  setStatus(`Found ${lexCount} LexCite footnote(s) (${state.docFootnotes.length} total).`);
+  return state.docFootnotes;
+}
+
+function renderDocFootnotesList() {
+  const host = $('docFnList');
+  if (!host) return;
+  host.innerHTML = '';
+
+  if (!state.inWord) {
+    host.innerHTML = '<div class="tp-empty-state">Open LexCite inside Microsoft Word to inspect and edit inserted footnotes.</div>';
+    return;
+  }
+  if (!state.docFootnotes.length) {
+    host.innerHTML = '<div class="tp-empty-state">No footnotes in this Word document yet.<br/>Insert one from the <strong>Library</strong> tab, then edit it anytime here.</div>';
+    return;
+  }
+
+  for (const fn of state.docFootnotes) {
+    const row = document.createElement('div');
+    row.className = 'tp-docfn-row'
+      + (fn.isLexCite ? '' : ' manual')
+      + (fn.index === state.editingFnIndex ? ' active' : '');
+    if (fn.isLexCite) {
+      const countLabel = fn.items.length > 1 ? `${fn.items.length} sources combined` : '';
+      row.innerHTML = `
+        <span class="tp-docfn-num">${fn.noteNumber}</span>
+        <div class="tp-docfn-body">
+          <div class="tp-docfn-text">${fn.html || '<em>(Empty citation)</em>'}</div>
+          ${countLabel ? `<div class="tp-docfn-meta">${escapeHtml(countLabel)}</div>` : ''}
+        </div>`;
+      row.onclick = () => openDocFnEditor(fn.index);
+    } else {
+      row.innerHTML = `
+        <span class="tp-docfn-num">${fn.noteNumber}</span>
+        <div class="tp-docfn-body">
+          <div class="tp-docfn-meta">Manual Word footnote (preserved automatically)</div>
+        </div>`;
+    }
+    host.appendChild(row);
+  }
+}
+
+function openDocFnEditor(fnIndex) {
+  const fn = state.docFootnotes[fnIndex];
+  if (!fn || !fn.isLexCite) return;
+  state.editingFnIndex = fnIndex;
+  state.editingItems = (fn.items || []).map((it) => ({
+    ...it,
+    citing: it.citing ? { ...it.citing } : undefined
+  }));
+  state.deleteConfirmArmed = false;
+  resetDeleteFnBtn();
+
+  $('editFnTitle').textContent = `Edit Footnote ${fn.noteNumber}`;
+  populateEditAddSelect();
+  renderDocFootnotesList();
+  renderEditFnItems();
+  updateEditFnPreview();
+  syncDocFnLayout();
+}
+
+function closeDocFnEditor() {
+  state.editingFnIndex = null;
+  state.editingItems = [];
+  state.deleteConfirmArmed = false;
+  resetDeleteFnBtn();
+  renderDocFootnotesList();
+  syncDocFnLayout();
+}
+
+function resetDeleteFnBtn() {
+  const btn = $('btnDeleteDocFn');
+  if (!btn) return;
+  btn.textContent = 'Delete fn';
+  btn.classList.remove('confirming');
+}
+
+function populateEditAddSelect() {
+  const sel = $('editFnAddSelect');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">+ Add another source to this footnote…</option>';
+  for (const s of state.sources) {
+    const o = document.createElement('option');
+    o.value = s.id;
+    o.textContent = `${s.title || '(Untitled)'}${s.year ? ` (${s.year})` : ''}`;
+    sel.appendChild(o);
+  }
+}
+
+function updateEditFnPreview() {
+  const host = $('editFnPreview');
+  if (!host || state.editingFnIndex === null) return;
+  if (!state.editingItems.length) {
+    host.innerHTML = '<em style="color:var(--muted)">No sources left — add one below or click Delete fn.</em>';
+    return;
+  }
+  const simSequence = state.docFootnotes.map((fn, idx) => ({
+    id: fn.isLexCite ? `word-fn-${idx + 1}` : `manual-fn-${idx + 1}`,
+    items: idx === state.editingFnIndex ? state.editingItems : (fn.isLexCite ? fn.items : [])
+  }));
+  const res = formatDocument(simSequence, state.sources, { shortTitleOnlyWhenRepeated: true });
+  host.innerHTML = res.footnotes[state.editingFnIndex]?.html || '';
+}
+
+function countItemMiscOptions(it) {
+  let c = 0;
+  if (it.prefix) c++;
+  if (it.suffix) c++;
+  if (it.quoteClause) c++;
+  if (it.caseNameMode && it.caseNameMode !== 'auto') c++;
+  if (it.legislativeStatus) c++;
+  if (it.citing?.relation && it.citing?.sourceId) c++;
+  return c;
+}
+
+function renderEditFnItems() {
+  const host = $('editFnItems');
+  if (!host) return;
+  host.innerHTML = '';
+
+  const quoteOpts = [
+    ['', 'Quotation clause: None (r 1.5.7)'],
+    ['(emphasis added)', '(emphasis added)'],
+    ['(emphasis in original)', '(emphasis in original)'],
+    ['(emphasis altered)', '(emphasis altered)'],
+    ['(emphasis omitted)', '(emphasis omitted)'],
+    ['(citations omitted)', '(citations omitted)'],
+    ['(emphasis added) (citations omitted)', '(emphasis added) (citations omitted)'],
+    ['(emphasis in original) (citations omitted)', '(emphasis in original) (citations omitted)']
+  ];
+  const relGroups = [
+    ['Referrals (r 1.3)', ['citing', 'cited in', 'quoting', 'quoted in', 'discussing', 'discussed in']],
+    ['Case History (r 2.5)', ['affd', 'revd']],
+    ['Legislative History (r 3.8)', ['as amended by', 'later amended by', 'amending', 'as repealed by', 'repealing', 'as inserted by', 'inserting']]
+  ];
+
+  state.editingItems.forEach((it, idx) => {
+    const card = document.createElement('div');
+    card.className = 'tp-edit-card';
+
+    // Header: Source selector + reorder + remove
+    const head = document.createElement('div');
+    head.className = 'tp-edit-card-head';
+
+    const srcSel = document.createElement('select');
+    for (const s of state.sources) {
+      const o = document.createElement('option');
+      o.value = s.id;
+      o.textContent = `${s.title || '(Untitled)'}${s.year ? ` (${s.year})` : ''}`;
+      if (s.id === it.sourceId) o.selected = true;
+      srcSel.appendChild(o);
+    }
+    srcSel.onchange = () => { it.sourceId = srcSel.value; updateEditFnPreview(); };
+    head.appendChild(srcSel);
+
+    if (state.editingItems.length > 1) {
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'tp-edit-mini-btn';
+      up.textContent = '↑';
+      up.title = 'Move earlier in footnote';
+      up.disabled = idx === 0;
+      up.onclick = () => {
+        if (idx === 0) return;
+        [state.editingItems[idx - 1], state.editingItems[idx]] = [state.editingItems[idx], state.editingItems[idx - 1]];
+        renderEditFnItems();
+        updateEditFnPreview();
+      };
+      const dn = document.createElement('button');
+      dn.type = 'button';
+      dn.className = 'tp-edit-mini-btn';
+      dn.textContent = '↓';
+      dn.title = 'Move later in footnote';
+      dn.disabled = idx === state.editingItems.length - 1;
+      dn.onclick = () => {
+        if (idx >= state.editingItems.length - 1) return;
+        [state.editingItems[idx], state.editingItems[idx + 1]] = [state.editingItems[idx + 1], state.editingItems[idx]];
+        renderEditFnItems();
+        updateEditFnPreview();
+      };
+      head.append(up, dn);
+    }
+
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'tp-edit-mini-btn danger';
+    rm.textContent = '×';
+    rm.title = 'Remove this source from footnote';
+    rm.onclick = () => {
+      state.editingItems.splice(idx, 1);
+      renderEditFnItems();
+      updateEditFnPreview();
+    };
+    head.appendChild(rm);
+    card.appendChild(head);
+
+    // Pinpoint + Judge
+    const grid = document.createElement('div');
+    grid.className = 'tp-mini-grid';
+    const pinInp = document.createElement('input');
+    pinInp.type = 'text';
+    pinInp.placeholder = 'Pinpoint (e.g. 42 [18])';
+    pinInp.value = it.pinpoint || '';
+    pinInp.oninput = () => { it.pinpoint = pinInp.value.trim(); updateEditFnPreview(); };
+
+    const judgeInp = document.createElement('input');
+    judgeInp.type = 'text';
+    judgeInp.placeholder = 'Judge (e.g. Nettle J)';
+    judgeInp.value = it.judge || '';
+    judgeInp.oninput = () => { it.judge = judgeInp.value.trim(); updateEditFnPreview(); };
+    grid.append(pinInp, judgeInp);
+    card.appendChild(grid);
+
+    // Collapsible Options drawer per item
+    const miscCount = countItemMiscOptions(it);
+    const det = document.createElement('details');
+    det.className = 'tp-misc';
+    if (miscCount > 0) det.open = true;
+    const sum = document.createElement('summary');
+    sum.className = 'tp-misc-summary';
+    const badge = document.createElement('span');
+    badge.className = 'tp-misc-badge' + (miscCount ? '' : ' hidden');
+    badge.textContent = String(miscCount);
+    const sumLbl = document.createElement('span');
+    sumLbl.textContent = 'Options';
+    sum.append(sumLbl, badge);
+    const refreshBadge = () => {
+      const n = countItemMiscOptions(it);
+      badge.textContent = String(n);
+      badge.classList.toggle('hidden', n === 0);
+    };
+
+    const body = document.createElement('div');
+    body.className = 'tp-misc-body';
+
+    const affixGrid = document.createElement('div');
+    affixGrid.className = 'tp-mini-grid';
+    const preInp = document.createElement('input');
+    preInp.type = 'text';
+    preInp.placeholder = 'Prefix (e.g. See, eg,)';
+    preInp.value = it.prefix || '';
+    preInp.oninput = () => { it.prefix = preInp.value.trim(); refreshBadge(); updateEditFnPreview(); };
+    const sufInp = document.createElement('input');
+    sufInp.type = 'text';
+    sufInp.placeholder = 'Suffix (optional)';
+    sufInp.value = it.suffix || '';
+    sufInp.oninput = () => { it.suffix = sufInp.value.trim(); refreshBadge(); updateEditFnPreview(); };
+    affixGrid.append(preInp, sufInp);
+
+    const qSel = document.createElement('select');
+    qSel.className = 'tp-select';
+    for (const [val, lbl] of quoteOpts) {
+      const o = document.createElement('option');
+      o.value = val;
+      o.textContent = lbl;
+      if ((it.quoteClause || '') === val) o.selected = true;
+      qSel.appendChild(o);
+    }
+    qSel.onchange = () => { it.quoteClause = qSel.value; refreshBadge(); updateEditFnPreview(); };
+
+    const cnSel = document.createElement('select');
+    cnSel.className = 'tp-select';
+    const curMode = it.caseNameMode || (it.omitCaseName ? 'omit' : 'auto');
+    for (const [val, lbl] of [
+      ['auto', 'Case name: Auto-omit if in Word sentence (r 2.1.15)'],
+      ['omit', 'Case name: Always omit (already in text)'],
+      ['include', 'Case name: Always include in footnote']
+    ]) {
+      const o = document.createElement('option');
+      o.value = val;
+      o.textContent = lbl;
+      if (curMode === val) o.selected = true;
+      cnSel.appendChild(o);
+    }
+    cnSel.onchange = () => {
+      it.caseNameMode = cnSel.value;
+      it.omitCaseName = cnSel.value === 'omit';
+      refreshBadge();
+      updateEditFnPreview();
+    };
+
+    const legInp = document.createElement('input');
+    legInp.type = 'text';
+    legInp.className = 'tp-input-full';
+    legInp.placeholder = 'Legislative status (r 3.8, e.g. as enacted)';
+    legInp.value = it.legislativeStatus || '';
+    legInp.oninput = () => { it.legislativeStatus = legInp.value.trim(); refreshBadge(); updateEditFnPreview(); };
+
+    const relRow = document.createElement('div');
+    relRow.className = 'tp-mini-grid';
+    const relSel = document.createElement('select');
+    relSel.className = 'tp-select-inline';
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = 'No secondary ref';
+    relSel.appendChild(noneOpt);
+    for (const [grpLbl, vals] of relGroups) {
+      const og = document.createElement('optgroup');
+      og.label = grpLbl;
+      for (const v of vals) {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = v;
+        if (it.citing?.relation === v) o.selected = true;
+        og.appendChild(o);
+      }
+      relSel.appendChild(og);
+    }
+
+    const targetSel = document.createElement('select');
+    targetSel.className = 'tp-select-inline' + (it.citing?.relation ? '' : ' hidden');
+    const pickOpt = document.createElement('option');
+    pickOpt.value = '';
+    pickOpt.textContent = 'Pick target source…';
+    targetSel.appendChild(pickOpt);
+    for (const s of state.sources) {
+      const o = document.createElement('option');
+      o.value = s.id;
+      o.textContent = s.title || '(Untitled)';
+      if (it.citing?.sourceId === s.id) o.selected = true;
+      targetSel.appendChild(o);
+    }
+
+    const targetPin = document.createElement('input');
+    targetPin.type = 'text';
+    targetPin.className = 'tp-input-full' + (it.citing?.relation ? '' : ' hidden');
+    targetPin.placeholder = 'Target source pinpoint (e.g. 532 [1])';
+    targetPin.value = it.citing?.pinpoint || '';
+
+    const syncCiting = () => {
+      const rel = relSel.value;
+      const tid = targetSel.value;
+      targetSel.classList.toggle('hidden', !rel);
+      targetPin.classList.toggle('hidden', !rel);
+      if (rel && tid) {
+        it.citing = { relation: rel, sourceId: tid, pinpoint: targetPin.value.trim() };
+      } else {
+        delete it.citing;
+      }
+      refreshBadge();
+      updateEditFnPreview();
+    };
+    relSel.onchange = syncCiting;
+    targetSel.onchange = syncCiting;
+    targetPin.oninput = syncCiting;
+
+    relRow.append(relSel, targetSel);
+    body.append(affixGrid, qSel, cnSel, legInp, relRow, targetPin);
+    det.append(sum, body);
+    card.appendChild(det);
+    host.appendChild(card);
+  });
+}
+
+async function saveEditedFootnote() {
+  if (!state.inWord || state.editingFnIndex === null) return;
+  if (!state.editingItems.length) {
+    setStatus('Add at least one source or click "Delete fn" to remove the footnote.');
+    return;
+  }
+
+  const targetIdx = state.editingFnIndex;
+  const newTag = encodePayload({ items: state.editingItems });
+
+  try {
+    setStatus(`Saving Footnote ${targetIdx + 1}…`);
+    await window.Word.run(async (context) => {
+      const footnotes = context.document.body.footnotes;
+      footnotes.load('items');
+      await context.sync();
+
+      const fn = footnotes.items[targetIdx];
+      if (!fn) throw new Error(`Footnote ${targetIdx + 1} no longer exists in Word.`);
+
+      const ccs = fn.body.contentControls;
+      ccs.load('items/tag');
+      await context.sync();
+
+      const match = ccs.items.find((cc) => cc.tag && cc.tag.startsWith(FN_TAG_PREFIX));
+      if (!match) throw new Error(`Footnote ${targetIdx + 1} is no longer a LexCite footnote.`);
+
+      match.tag = newTag;
+      await context.sync();
+    });
+
+    await refreshAllFootnotes();
+    if (state.docFootnotes[targetIdx]?.isLexCite) {
+      openDocFnEditor(targetIdx);
+    } else {
+      closeDocFnEditor();
+    }
+    setStatus(`Updated Footnote ${targetIdx + 1} and synced document.`);
+  } catch (err) {
+    console.error(err);
+    setStatus('Save error: ' + (err.message || err));
+  }
+}
+
+async function deleteEditedFootnote() {
+  if (!state.inWord || state.editingFnIndex === null) return;
+  const targetIdx = state.editingFnIndex;
+  const btn = $('btnDeleteDocFn');
+  if (!state.deleteConfirmArmed) {
+    state.deleteConfirmArmed = true;
+    if (btn) {
+      btn.textContent = `Sure? Delete fn ${targetIdx + 1}`;
+      btn.classList.add('confirming');
+    }
+    return;
+  }
+
+  try {
+    setStatus(`Deleting Footnote ${targetIdx + 1}…`);
+    await window.Word.run(async (context) => {
+      const footnotes = context.document.body.footnotes;
+      footnotes.load('items');
+      await context.sync();
+
+      const fn = footnotes.items[targetIdx];
+      if (!fn) throw new Error(`Footnote ${targetIdx + 1} no longer exists.`);
+
+      if (typeof fn.delete === 'function') {
+        fn.delete();
+      } else {
+        fn.reference.delete();
+      }
+      await context.sync();
+    });
+
+    closeDocFnEditor();
+    await refreshAllFootnotes();
+    setStatus(`Deleted Footnote ${targetIdx + 1} and renumbered remaining citations.`);
+  } catch (err) {
+    console.error(err);
+    state.deleteConfirmArmed = false;
+    resetDeleteFnBtn();
+    setStatus('Delete error: ' + (err.message || err));
+  }
 }
 
 async function insertOrUpdateBibliography() {
@@ -706,6 +1343,31 @@ function bindEvents() {
   $('btnRefreshFootnotes').onclick = () => refreshAllFootnotes().catch((e) => setStatus(e.message));
   $('btnInsertBib').onclick = () => insertOrUpdateBibliography();
 
+  // Mode switcher & Edit Existing Footnotes events
+  $('tabModeLibrary')?.addEventListener('click', () => switchMode('library'));
+  $('tabModeDocFns')?.addEventListener('click', () => switchMode('docfns'));
+  $('btnScanDocFns')?.addEventListener('click', () => scanDocumentFootnotes({ autoJumpCursor: false }).catch((e) => setStatus(e.message)));
+  $('btnEditAtCursor')?.addEventListener('click', () => {
+    scanDocumentFootnotes({ autoJumpCursor: true }).then(() => {
+      if (state.editingFnIndex === null) {
+        setStatus('Place your cursor inside a LexCite footnote in Word, or click any footnote above.');
+      }
+    }).catch((e) => setStatus(e.message));
+  });
+  $('btnCloseDocFnEditor')?.addEventListener('click', closeDocFnEditor);
+  $('btnCancelDocFn')?.addEventListener('click', closeDocFnEditor);
+  $('btnSaveDocFn')?.addEventListener('click', () => saveEditedFootnote());
+  $('btnDeleteDocFn')?.addEventListener('click', () => deleteEditedFootnote());
+  $('btnEditFnAddItem')?.addEventListener('click', () => {
+    const sel = $('editFnAddSelect');
+    const sourceId = sel?.value;
+    if (!sourceId) return;
+    state.editingItems.push({ sourceId, pinpoint: '', judge: '', caseNameMode: 'auto', omitCaseName: false });
+    sel.value = '';
+    renderEditFnItems();
+    updateEditFnPreview();
+  });
+
   $('tpQuickForm').onsubmit = async (e) => {
     e.preventDefault();
     const raw = $('tpQuickInput').value.trim();
@@ -788,7 +1450,11 @@ function boot(inWord) {
   }
   bindEvents();
   syncDockLayout();
-  loadLibrary().catch((err) => setStatus('Could not reach LexCite server: ' + err.message));
+  loadLibrary()
+    .then(() => {
+      if (inWord) scanDocumentFootnotes({ autoJumpCursor: false }).catch(() => {});
+    })
+    .catch((err) => setStatus('Could not reach LexCite server: ' + err.message));
 }
 
 if (typeof window.Office !== 'undefined' && window.Office.onReady) {

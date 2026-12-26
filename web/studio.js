@@ -390,7 +390,7 @@ async function init() {
 
 /* ---------------- About, Error Reporting & GitHub Releases Auto-Update ---------------- */
 const appMeta = {
-  version: '1.0.4',
+  version: '1.0.5',
   author: 'trotterau',
   githubRepo: 'trotterau/LexCite',
   platform: navigator.platform || 'unknown',
@@ -2448,21 +2448,21 @@ function renderEssayView() {
         if (s.id === it.sourceId) o.selected = true;
         sel.appendChild(o);
       }
-      sel.onchange = () => { it.sourceId = sel.value; persistAndRenderEssay(); };
+      sel.onchange = () => { it.sourceId = sel.value; updateCardLint(); persistAndRenderEssay({ rebuild: false }); };
       const blurOnEnter = (el) => {
         el.onkeydown = (e) => {
           if (e.key === 'Enter' || e.key === 'Escape') {
             e.preventDefault();
-            persistAndRenderEssay();
+            persistAndRenderEssay({ rebuild: false });
             el.blur();
           }
         };
       };
       const pin = Object.assign(document.createElement('input'), { placeholder: 'Pinpoint', value: it.pinpoint || '' });
-      pin.oninput = () => { it.pinpoint = pin.value; persistAndRenderEssay(); };
+      pin.oninput = () => { it.pinpoint = pin.value; updateCardLint(); persistAndRenderEssay({ rebuild: false }); };
       blurOnEnter(pin);
       const judge = Object.assign(document.createElement('input'), { placeholder: 'Judge', value: it.judge || '' });
-      judge.oninput = () => { it.judge = judge.value; persistAndRenderEssay(); };
+      judge.oninput = () => { it.judge = judge.value; updateCardLint(); persistAndRenderEssay({ rebuild: false }); };
       blurOnEnter(judge);
       const rm = Object.assign(document.createElement('button'), { className: 'copy-ico-btn', textContent: '×' });
       rm.onclick = () => { fn.items.splice(j, 1); if (!fn.items.length) fns.splice(idx, 1); persistAndRenderEssay(); };
@@ -2471,13 +2471,16 @@ function renderEssayView() {
 
       // Collapsible Miscellaneous Options per citation item (Prefix, Suffix, Quote Clause, Omit Case Name, Referral/History)
       const miscKey = `${fn.id || idx}:${j}`;
-      let activeMiscCount = 0;
-      if (it.prefix) activeMiscCount++;
-      if (it.suffix) activeMiscCount++;
-      if (it.quoteClause) activeMiscCount++;
-      if (it.omitCaseName) activeMiscCount++;
-      if (it.legislativeStatus) activeMiscCount++;
-      if (it.citing?.relation && it.citing?.sourceId) activeMiscCount++;
+      const countItemMisc = () => {
+        let c = 0;
+        if (it.prefix) c++;
+        if (it.suffix) c++;
+        if (it.quoteClause) c++;
+        if (it.omitCaseName) c++;
+        if (it.legislativeStatus) c++;
+        if (it.citing?.relation && it.citing?.sourceId) c++;
+        return c;
+      };
 
       const misc = document.createElement('details');
       misc.className = 'fn-misc-drawer';
@@ -2487,15 +2490,19 @@ function renderEssayView() {
         else openEssayMiscKeys.delete(miscKey);
       };
       const sum = document.createElement('summary');
-      sum.innerHTML = `<span>Miscellaneous options</span>${activeMiscCount ? `<span class="misc-count-pill">${activeMiscCount} active</span>` : ''}`;
+      const updateMiscSummary = () => {
+        const c = countItemMisc();
+        sum.innerHTML = `<span>Miscellaneous options</span>${c ? `<span class="misc-count-pill">${c} active</span>` : ''}`;
+      };
+      updateMiscSummary();
       const grid = document.createElement('div');
       grid.className = 'fn-misc-grid';
 
       const pre = Object.assign(document.createElement('input'), { placeholder: 'Prefix (e.g. See, eg,)', value: it.prefix || '' });
-      pre.oninput = () => { it.prefix = pre.value; persistAndRenderEssay(); };
+      pre.oninput = () => { it.prefix = pre.value; updateMiscSummary(); updateCardLint(); persistAndRenderEssay({ rebuild: false }); };
       blurOnEnter(pre);
       const suf = Object.assign(document.createElement('input'), { placeholder: 'Suffix (optional)', value: it.suffix || '' });
-      suf.oninput = () => { it.suffix = suf.value; persistAndRenderEssay(); };
+      suf.oninput = () => { it.suffix = suf.value; updateMiscSummary(); updateCardLint(); persistAndRenderEssay({ rebuild: false }); };
       blurOnEnter(suf);
 
       const qSel = document.createElement('select');
@@ -2509,10 +2516,11 @@ function renderEssayView() {
         <option value="(emphasis added) (citations omitted)">(emphasis added) (citations omitted)</option>
         <option value="(emphasis in original) (citations omitted)">(emphasis in original) (citations omitted)</option>`;
       qSel.value = it.quoteClause || '';
-      qSel.onchange = () => { it.quoteClause = qSel.value; persistAndRenderEssay(); };
+      qSel.onchange = () => { it.quoteClause = qSel.value; updateMiscSummary(); updateCardLint(); persistAndRenderEssay({ rebuild: false }); };
 
       const legInp = Object.assign(document.createElement('input'), { placeholder: 'Leg. status (r 3.8, e.g. as enacted)', value: it.legislativeStatus || '' });
-      legInp.oninput = () => { it.legislativeStatus = legInp.value; persistAndRenderEssay(); };
+      legInp.oninput = () => { it.legislativeStatus = legInp.value; updateMiscSummary(); updateCardLint(); persistAndRenderEssay({ rebuild: false }); };
+      blurOnEnter(legInp);
 
       const relSel = document.createElement('select');
       relSel.innerHTML = `
@@ -2554,6 +2562,7 @@ function renderEssayView() {
         placeholder: 'Target pinpoint (optional)',
         value: it.citing?.pinpoint || ''
       });
+      blurOnEnter(targetPin);
       const toggleCitingInputs = () => {
         const has = Boolean(relSel.value);
         targetSel.classList.toggle('hidden', !has);
@@ -2569,7 +2578,9 @@ function renderEssayView() {
           delete it.citing;
         }
         toggleCitingInputs();
-        persistAndRenderEssay();
+        updateMiscSummary();
+        updateCardLint();
+        persistAndRenderEssay({ rebuild: false });
       };
       relSel.onchange = syncCiting;
       targetSel.onchange = syncCiting;
@@ -2578,7 +2589,7 @@ function renderEssayView() {
       const omitLbl = document.createElement('label');
       omitLbl.className = 'fn-misc-check';
       const omitCb = Object.assign(document.createElement('input'), { type: 'checkbox', checked: Boolean(it.omitCaseName) });
-      omitCb.onchange = () => { it.omitCaseName = omitCb.checked; persistAndRenderEssay(); };
+      omitCb.onchange = () => { it.omitCaseName = omitCb.checked; updateMiscSummary(); updateCardLint(); persistAndRenderEssay({ rebuild: false }); };
       omitLbl.append(omitCb, 'Omit case name (r 2.1.15)');
 
       grid.append(pre, suf, qSel, legInp, relSel, targetSel, targetPin, omitLbl);
@@ -2588,17 +2599,25 @@ function renderEssayView() {
     });
 
     // Live footnote-level AGLC4 lint checks (r 1.1.7 spans, r 2.4 judge titles, r 3.3 parallel statutes)
-    const fnIssues = lintFootnoteItems(fn.items || [], sourceMap);
-    if (fnIssues.length) {
-      const warn = document.createElement('div');
-      warn.className = 'fn-lint-bar';
+    const warn = document.createElement('div');
+    warn.className = 'fn-lint-bar hidden';
+    function updateCardLint() {
+      const fnIssues = lintFootnoteItems(fn.items || [], sourceMap);
+      warn.classList.toggle('hidden', !fnIssues.length);
       warn.innerHTML = fnIssues.map((iss) => `<div><strong>[r ${escapeHtml(iss.rule)}]</strong> ${escapeHtml(iss.message)}</div>`).join('');
-      card.appendChild(warn);
     }
+    updateCardLint();
+    card.appendChild(warn);
 
     host.appendChild(card);
   });
 
+  renderEssayOutputOnly();
+}
+
+function renderEssayOutputOnly() {
+  const fns = state.essay.footnotes || [];
+  const allPool = state.allActiveSources;
   const result = formatDocument(fns, allPool, { shortTitleOnlyWhenRepeated: true });
   $('essayOutput').innerHTML = result.footnotes.length
     ? result.footnotes.map((f) => `<div class="fn-rendered"><span class="fn-num">${f.noteNumber}</span><div>${f.html}</div></div>`).join('')
@@ -2614,14 +2633,15 @@ function renderEssayView() {
 }
 
 let essaySaveTimer = null;
-function persistAndRenderEssay() {
+function persistAndRenderEssay({ rebuild = true } = {}) {
   const curSummary = state.essays.find((x) => x.id === state.essay.id);
   if (curSummary) {
     curSummary.title = state.essay.title;
     curSummary.collectionId = state.essay.collectionId || '';
     curSummary.footnoteCount = (state.essay.footnotes || []).length;
   }
-  renderEssayView();
+  if (rebuild) renderEssayView();
+  else renderEssayOutputOnly();
   clearTimeout(essaySaveTimer);
   const id = state.essay.id || 'default';
   essaySaveTimer = setTimeout(() => api(`/api/essays/${encodeURIComponent(id)}`, { method: 'PUT', body: state.essay }), 300);

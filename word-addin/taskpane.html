@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LexCite AGLC4 — Word Add-in</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="/word-addin/taskpane.css?v=6" />
+  <link rel="stylesheet" href="/word-addin/taskpane.css?v=7" />
 </head>
 <body>
   <!-- Compact Single-Row Top Bar (replaces redundant LexCite AGLC4 header; clears Word's floating 'i' badge) -->
@@ -23,6 +23,14 @@
       <button type="submit" class="tp-btn tp-btn-sm tp-btn-primary">Add</button>
     </form>
   </section>
+
+  <!-- Mode Switcher: Library (Insert) vs Doc Footnotes (Edit Existing) -->
+  <nav class="tp-mode-bar" role="tablist" aria-label="Word Add-in Mode">
+    <button id="tabModeLibrary" type="button" class="tp-mode-btn active" role="tab" aria-selected="true">Library</button>
+    <button id="tabModeDocFns" type="button" class="tp-mode-btn" role="tab" aria-selected="false">
+      Edit Footnotes <span id="docFnCount" class="tp-mode-badge hidden">0</span>
+    </button>
+  </nav>
 
   <!-- Responsive Workspace: Vertical Resizable Stack (Docked) / 2-Column Split (Floating Wide) -->
   <main id="tpWorkspace" class="tp-workspace">
@@ -143,6 +151,47 @@
     </section>
   </main>
 
+  <!-- Edit Existing Footnotes Workspace -->
+  <main id="docFnsWorkspace" class="tp-workspace hidden">
+    <section id="docFnListPane" class="tp-pane tp-library-pane">
+      <div class="tp-docfn-bar">
+        <span class="tp-label">Document Footnotes</span>
+        <div class="tp-docfn-bar-actions">
+          <button id="btnEditAtCursor" type="button" class="tp-btn tp-btn-secondary tp-btn-xs" title="Jump to the footnote where your cursor is placed in Word">At Cursor</button>
+          <button id="btnScanDocFns" type="button" class="tp-icon-btn tp-icon-btn-sm" title="Rescan document footnotes">↻</button>
+        </div>
+      </div>
+      <div id="docFnList" class="tp-list"></div>
+    </section>
+
+    <div id="splitDocFnEditor" class="tp-splitter tp-splitter-main hidden" role="separator" title="Drag to resize · Double-click to reset">
+      <span class="tp-splitter-grip"></span>
+    </div>
+
+    <section id="docFnEditorPane" class="tp-dock tp-docfn-editor hidden">
+      <div class="tp-pane tp-cite-pane">
+        <div class="tp-cite-head">
+          <div id="editFnTitle" class="tp-selected-title">Edit Footnote</div>
+          <button id="btnCloseDocFnEditor" type="button" class="tp-mini-close" title="Close editor">×</button>
+        </div>
+
+        <div id="editFnPreview" class="tp-preview"></div>
+        <div id="editFnItems" class="tp-edit-items"></div>
+
+        <div class="tp-edit-add-row">
+          <select id="editFnAddSelect" title="Add another authority to this footnote"></select>
+          <button id="btnEditFnAddItem" type="button" class="tp-btn tp-btn-secondary tp-btn-xs">+ Add</button>
+        </div>
+
+        <div class="tp-edit-footer">
+          <button id="btnSaveDocFn" type="button" class="tp-btn tp-btn-primary tp-btn-compact">Save &amp; Sync</button>
+          <button id="btnCancelDocFn" type="button" class="tp-btn tp-btn-secondary tp-btn-compact">Cancel</button>
+          <button id="btnDeleteDocFn" type="button" class="tp-link tp-danger-link" title="Delete this footnote from Word">Delete fn</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
   <footer class="tp-footer">
     <div class="tp-footer-left">
       <span id="hostDot" class="tp-host-dot" title="Connecting…"></span>
@@ -152,6 +201,6 @@
     <a href="/" target="_blank" class="tp-link">Open Studio ↗</a>
   </footer>
 
-  <script type="module" src="/word-addin/taskpane.js?v=6"></script>
+  <script type="module" src="/word-addin/taskpane.js?v=7"></script>
 </body>
 </html>
